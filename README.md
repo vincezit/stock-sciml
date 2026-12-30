@@ -20,8 +20,8 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 
 ## Visual Highlights
 
-### 1. Zero-Shot `32 -> 64` Super-Resolution on Unseen OOD L-Elbow Composite Bone Geometry (L4 Run)
-*`GeodesicDINOZAUR2D` (`17,320` params — **`136.8×` smaller** than `2.37M`-param `DenseCompositeFNO2D`) routes gelatin escape around impermeable cortical bone walls via the Varadhan geodesic $\tau_{\text{esc}}$, cutting L-Elbow `32 -> 64` super-res error from `24.5%` (FNO) to **`16.9%`**:*
+### 1. Zero-Shot `32 -> 64` Super-Resolution on Unseen OOD L-Elbow Composite Bone Geometry (L4 v2 Run)
+*`GeodesicDINOZAUR2D v2` (`19,304` params — **`122.8×` smaller** than `2.37M`-param `DenseCompositeFNO2D`) routes gelatin escape around impermeable cortical bone walls via the Varadhan geodesic $\tau_{\text{esc}}$ + Arrhenius-Varadhan physics anchoring, cutting held-out OOD Field $L^2$ in half (**`9.13%`** vs. **`18.64%`** Dense FNO and **`18.21%`** Vanilla DINOZAUR) and achieving **`10.17%`** zero-shot `32 -> 64` super-resolution across all unseen OOD topologies:*
 
 ![Geodesic-DINOZAUR vs Dense FNO on OOD 64x64 L-Elbow](experiments/l4_runs/geodesic_vs_fno_ood_hero.png)
 
@@ -42,12 +42,12 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 
 ![Industrial Autoclave Dual-Use Twin](experiments/industrial_autoclave_twin.png)
 
-### 5. Cutting-Board Photo $\to$ Multi-Piece Varadhan Geodesic Playbook & Counterfactual Sensitivity Audit
-*CIE $L^*a^*b^*$ multi-piece segmentation preserves true physical scale (`px/cm`), recovers 3D piece thickness from kitchen-scale mass, runs all pieces in a single `jax.vmap` `Geodesic-DINOZAUR` batch, and tracks exact FVM PDE partial derivatives across Water Volume, Salt (`NaCl`), Mirepoix/Acid, and 3D Thickness:*
+### 5. Real Cutting-Board Photo $\to$ `OWLv2 + SAM + Depth Anything V2` $\to$ `Geodesic-DINOZAUR v2` Playbook & Counterfactual Audit
+*Zero-shot `OWLv2 + SAM + Depth Anything V2` cleanly separates red beef shank, warm-ivory cortical bone wall, porous pink marrow, and touching rosemary herbs, recovers 3D piece height (`3.4 cm`), runs batched `Geodesic-DINOZAUR v2` with Laplace UQ, and passes `6/6` counterfactual sensitivity checks across Water Volume, Salt (`NaCl`), Mirepoix/Acid, and 3D Thickness:*
 
-![Cutting-Board Photo to Pressure-Cooker Playbook](experiments/cutting_board_to_playbook_demo.png)
+![Real Osso Buco Foundation Vision to Playbook](experiments/l4_runs/foundation_osso_buco/cutting_board_to_playbook_demo.png)
 
-![Counterfactual Parameter Sensitivity Audit](experiments/counterfactual_sensitivity_audit.png)
+![Counterfactual Parameter Sensitivity Audit](experiments/l4_runs/counterfactual_sensitivity_audit.png)
 
 ---
 
@@ -55,16 +55,17 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 
 | Model | Params | Compression | Val Field $L^2$ | Val Bath $L^2$ | OOD Field $L^2$ | OOD Bath $L^2$ | Zero-Shot `32->64` SR |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `dense_fno_m8_w32` | `1,059,304` | `1.0×` | `21.24%` | `11.50%` | `33.51%` | `16.76%` | `29.94%` |
-| `dense_fno_m12_w32` | `2,370,024` | `1.0×` | `20.05%` | `12.71%` | `31.99%` | `21.40%` | `28.54%` |
-| `vanilla_dinozaur_m12_w32` | `19,048` | `124.4×` | `21.88%` | `5.91%` | `28.07%` | `11.76%` | `25.29%` |
-| `geodesic_dinozaur_m6_w32` | `17,320` | `136.8×` | `20.38%` | `3.30%` | `24.47%` | `12.20%` | `23.03%` |
-| **`geodesic_dinozaur_m12_w32`** | **`17,320`** | **`136.8×`** | **`20.08%`** | **`3.09%`** | **`23.82%`** | `12.29%` | **`22.51%`** |
-| `geodesic_dinozaur_m16_w32` | `17,320` | `136.8×` | `20.13%` | **`2.89%`** | `24.89%` | `11.97%` | `23.51%` |
+| `dense_fno_m8_w32` | `1,059,432` | `1.0×` | `3.24%` | `13.02%` | `19.66%` | `16.04%` | `17.19%` |
+| `dense_fno_m12_w32` | `2,370,152` | `1.0×` | `3.24%` | `15.57%` | `18.64%` | `22.47%` | `16.66%` |
+| `vanilla_dinozaur_m12_w32` | `19,176` | `123.6×` | `3.68%` | `12.18%` | `18.21%` | `15.19%` | `15.95%` |
+| `geodesic_dinozaur_m6_w32` | `19,304` | `122.8×` | **`2.86%`** | `11.53%` | `9.37%` | `13.97%` | `10.79%` |
+| `geodesic_dinozaur_m12_w32` | `19,304` | `122.8×` | `2.96%` | **`10.84%`** | `9.43%` | **`12.65%`** | **`10.17%`** |
+| **`geodesic_dinozaur_m16_w32`** | **`19,304`** | **`122.8×`** | `3.02%` | `11.90%` | **`9.13%`** | `13.32%` | `10.76%` |
 
-- **Bath Curve Generalization:** `4.1×` lower Val Bath $L^2$ (`3.09%` vs. `12.71%`) and `1.74×` lower OOD Bath $L^2$ (`12.29%` vs. `21.40%`) than `2.37M`-param FNO.
-- **Laplace UQ fit time:** `6.49 s` over the compact physical transport scalars (`1.23 s` on CPU).
-- **$H^{-1}$ Sobolev OOD Residual:** `0.0157` (ID) $\to$ `0.0252` (OOD unseen cut topologies).
+- **OOD Cut-Topology Generalization:** **`2.04×` lower OOD Field $L^2$** (`9.13%` vs. `18.64%`) and **`1.78×` lower OOD Bath $L^2$** (`12.65%` vs. `22.47%`) than `2.37M`-param FNO, and **`1.99×` lower OOD Field $L^2$** than Vanilla DINOZAUR (`18.21%`).
+- **Zero-Shot `32 -> 64` Super-Resolution:** **`10.17%`** vs. `16.66%` (Dense FNO) and `15.95%` (Vanilla DINOZAUR).
+- **Laplace UQ fit time:** `4.05 s` over the compact physical transport scalars.
+- **$H^{-1}$ Sobolev OOD Residual:** `0.0240` (ID) $\to$ `0.0394` (OOD unseen cut topologies).
 
 ---
 
