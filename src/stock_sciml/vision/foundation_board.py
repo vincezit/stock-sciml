@@ -85,12 +85,17 @@ def parse_board_foundation(
     px_per_cm = float(W) / float(board_width_cm)
 
     # --- 1. OWLv2 Open-Vocab Instance Detection ---
-    # 0=meat, 1=bone/marrow, 2=mirepoix/onion/leek/carrot/celery/herb, 3=salt/peppercorn garnish
+    # Short individual prompts give much sharper OWLv2 CLIP embeddings than comma-joined lists:
+    # 0=meat, 1=bone/marrow, 2..6=individual mirepoix/herb classes, 7=salt/spice (excluded)
     prompts = [[
-        "raw red beef meat or short rib",
+        "raw beef meat",
         "beef marrow bone",
-        "carrot, celery, leek, white onion, garlic, or green herb",
-        "salt bowl or black peppercorns",
+        "carrot",
+        "celery",
+        "onion",
+        "leek",
+        "green herb",
+        "salt bowl or peppercorns",
     ]]
     owl_proc = Owlv2Processor.from_pretrained("google/owlv2-base-patch16-ensemble")
     owl_model = Owlv2ForObjectDetection.from_pretrained("google/owlv2-base-patch16-ensemble").to(device)
@@ -104,16 +109,17 @@ def parse_board_foundation(
 
     boxes = det["boxes"].cpu().numpy()
     scores = det["scores"].cpu().numpy()
-    labels = det["labels"].cpu().numpy()  # 0=meat, 1=bone, 2=veg, 3=salt/spice (ignored in solid mass)
+    raw_labels = det["labels"].cpu().numpy()
 
-    # Greedy NMS per class (keep bone boxes even if inside a meat shank; skip salt/spice class 3)
+    # Map 0->meat(0), 1->bone(1), 2..6->veg(2), 7->skip
     kept = []
     order = np.argsort(-scores)
     for idx in order:
         b = boxes[idx]
-        lbl = int(labels[idx])
-        if lbl == 3:
+        rl = int(raw_labels[idx])
+        if rl == 7:
             continue
+        lbl = rl if rl in (0, 1) else 2
         if any(k[1] == lbl and _box_iou(b, k[0]) > 0.45 for k in kept):
             continue
         kept.append((b, lbl, float(scores[idx])))
@@ -148,16 +154,22 @@ def parse_board_foundation(
         d_pred.unsqueeze(1), size=(H, W), mode="bicubic", align_corners=False
     ).squeeze().cpu().numpy()
 
-    # Foreground union & board-plane baseline height
+    # Foreground union & linear tilted table-plane fit (removes angled camera perspective tilt!)
     union_fg = np.zeros((H, W), dtype=bool)
     for m, _, _, _ in sam_masks:
         union_fg |= m
     bg_mask = ~union_fg
-    board_z = float(np.median(d_up[bg_mask])) if np.any(bg_mask) else float(np.percentile(d_up, 15))
+    yy_n, xx_n = np.meshgrid(np.linspace(-1.0, 1.0, H), np.linspace(-1.0, 1.0, W), indexing="ij")
+    if int(np.sum(bg_mask)) > 50:
+        A_bg = np.stack([np.ones(int(np.sum(bg_mask))), xx_n[bg_mask], yy_n[bg_mask]], axis=-1)
+        coef, _, _, _ = np.linalg.lstsq(A_bg, d_up[bg_mask], rcond=None)
+        board_plane = coef[0] + coef[1] * xx_n + coef[2] * yy_n
+    else:
+        board_plane = np.full_like(d_up, float(np.percentile(d_up, 15)))
     # Depth Anything V2 outputs inverse-depth (higher = closer to camera = taller above board)
-    rel_height = np.maximum(d_up - board_z, 0.0)
+    rel_height = np.maximum(d_up - board_plane, 0.0)
     h_scale_norm = float(np.percentile(rel_height[union_fg], 90)) if np.any(union_fg) else 1.0
-    rel_height_norm = np.clip(rel_height / max(h_scale_norm, 1e-4), 0.15, 1.5)
+    rel_height_norm = np.clip(rel_height / max(h_scale_norm, 1e-4), 0.15, 1.4)
 
     # --- 4. Assemble Semantic Tissue Map (0=board, 1=meat, 2=trabecular, 3=cortical, 4=veg) ---
     tissue = np.zeros((H, W), dtype=np.int32)
@@ -194,21 +206,23 @@ def parse_board_foundation(
     meat_cand = [m for m, _, lbl, _ in meat_veg_instances if lbl == 0 and int(np.sum(m)) >= min_px]
     veg_cand = [m for m, _, lbl, _ in meat_veg_instances if lbl == 2 and int(np.sum(m)) >= min_px]
 
-    # Step A: Drop any "whole-pile container" mask that covers >= 2 distinct smaller meat masks
-    # (e.g. a giant box wrapping an entire pile of cubes)
+    # Step A: Drop a whole-pile container mask ONLY if >= 4 distinct smaller cubes cover >65% of it
+    # (prevents dropping an intact osso buco shank that happens to have 2 noisy sub-boxes!)
     keep_meat = []
     for i, m_i in enumerate(meat_cand):
         a_i = float(np.sum(m_i))
+        child_union = np.zeros_like(m_i)
         children = 0
         for j, m_j in enumerate(meat_cand):
             if i == j:
                 continue
             a_j = float(np.sum(m_j))
-            if a_j < 0.55 * a_i:
+            if a_j < 0.45 * a_i:
                 cov = float(np.sum(m_i & m_j)) / max(a_j, 1.0)
                 if cov > 0.65:
                     children += 1
-        if children >= 2:
+                    child_union |= m_j
+        if children >= 4 and (float(np.sum(m_i & child_union)) / max(a_i, 1.0)) > 0.65:
             continue
         keep_meat.append(m_i)
 
@@ -364,8 +378,8 @@ def parse_board_foundation(
         if p.max_tau_esc_cm > 1.05 and p.cortical_frac > 0.08
     ]
 
-    # Calibrated 3D height field Z(x,y) [cm] from Depth Anything V2
-    height_cm_map = np.where(instance_map > 0, alpha_z_cm * rel_height_norm, 0.0).astype(np.float32)
+    # Calibrated 3D height field Z(x,y) [cm] over full segmented tissue mask (smooth & complete)
+    height_cm_map = np.where(tissue > 0, alpha_z_cm * rel_height_norm, 0.0).astype(np.float32)
 
     return CuttingBoardAnalysis(
         image_rgb=rgb,
