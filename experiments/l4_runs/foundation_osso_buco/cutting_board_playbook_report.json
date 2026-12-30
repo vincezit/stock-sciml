@@ -1,8 +1,8 @@
 {
   "image": "benchmarks/test_photos/osso_buco.jpg",
-  "optimal_time_min": 150.0,
-  "optimal_time_std": 13.5,
-  "peak_effective_bloom_g_l": 10.34,
+  "optimal_time_min": 180.0,
+  "optimal_time_std": 16.2,
+  "peak_effective_bloom_g_l": 9.22,
   "gel_class": "soft_gel",
   "flavor_class": "clean",
   "chemistry_and_board": {
@@ -10,14 +10,14 @@
     "effective_water_l": 0.91,
     "water_to_solid_ratio": 2.02,
     "salt_g_l": 0.0,
-    "inferred_thickness_cm": 4.8,
-    "n_meat_bone_pieces": 3,
+    "inferred_thickness_cm": 3.88,
+    "n_meat_bone_pieces": 1,
     "n_veg_pieces": 1,
     "bottleneck_piece_ids": [
-      3
+      1
     ],
     "recommendations": [
-      "Cut Bottleneck: Piece(s) #3 have long cortical barriers (tau_esc > 1.05 cm) \u2014 saw crosswise or split lengthwise before sealing."
+      "Cut Bottleneck: Piece(s) #1 have long cortical barriers (tau_esc > 1.05 cm) \u2014 saw crosswise or split lengthwise before sealing."
     ]
   },
   "counterfactual_audit": {

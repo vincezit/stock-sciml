@@ -2,7 +2,7 @@
   "image": "benchmarks/test_photos/beef_cubes.jpg",
   "optimal_time_min": 150.0,
   "optimal_time_std": 13.5,
-  "peak_effective_bloom_g_l": 10.75,
+  "peak_effective_bloom_g_l": 10.81,
   "gel_class": "soft_gel",
   "flavor_class": "clean",
   "chemistry_and_board": {
@@ -10,8 +10,8 @@
     "effective_water_l": 1.0,
     "water_to_solid_ratio": 2.22,
     "salt_g_l": 0.0,
-    "inferred_thickness_cm": 3.12,
-    "n_meat_bone_pieces": 9,
+    "inferred_thickness_cm": 3.46,
+    "n_meat_bone_pieces": 10,
     "n_veg_pieces": 0,
     "bottleneck_piece_ids": [],
     "recommendations": [
