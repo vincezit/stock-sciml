@@ -44,12 +44,16 @@ from stock_sciml.vision.cutting_board import (
 
 
 def _load_trained_model(out_dir: Path, preset) -> tuple[GeodesicDINOZAUR2D, object | None]:
-    ckpt = out_dir / "best_geodesic_dinozaur.eqx"
+    candidates = [
+        out_dir / "best_geodesic_dinozaur.eqx",
+        REPO_ROOT / "experiments" / "l4_runs" / "best_geodesic_dinozaur.eqx",
+        REPO_ROOT / "experiments" / "best_geodesic_dinozaur.eqx",
+    ]
+    ckpt = next((p for p in candidates if p.exists()), None)
     key = jax.random.PRNGKey(2026)
     template = GeodesicDINOZAUR2D(width=32, modes=6, depth=4, key=jax.random.fold_in(key, 4))
-    if ckpt.exists():
+    if ckpt is not None:
         model = eqx.tree_deserialise_leaves(ckpt, template)
-        # Fit quick Laplace posterior if cached validation dataset exists
         cache_cpu = REPO_ROOT / "data" / "beef_composite_cpu_32.npz"
         cache_l4 = REPO_ROOT / "data" / "beef_composite_l4_32.npz"
         cache = cache_l4 if cache_l4.exists() else cache_cpu

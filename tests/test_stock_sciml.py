@@ -152,3 +152,13 @@ def test_counterfactual_water_salt_veg_thickness_and_multi_piece_board(tmp_path:
     assert len(analysis.bottleneck_piece_ids) >= 1
     assert 1.5 <= analysis.inferred_thickness_cm <= 6.5
 
+    # 4. Regression check: bright red beef on white studio background with soft gray shadow
+    # must NOT be misclassified as green veg or bone
+    white_bg = np.full((128, 128, 3), 252, dtype=np.uint8)
+    white_bg[75:92, 40:95] = [215, 215, 215]  # soft gray drop shadow
+    white_bg[35:80, 35:85] = [195, 45, 40]    # bright warm-red beef highlight
+    res_beef = parse_multi_piece_board(white_bg, preset, board_width_cm=15.0, total_meat_bone_g=300.0, total_veg_g=0.0, grid_n=32)
+    assert len(res_beef.veg_pieces) == 0
+    assert len(res_beef.meat_bone_pieces) == 1
+    assert res_beef.meat_bone_pieces[0].dominant_tissue == "meat"
+

@@ -115,30 +115,32 @@ def parse_multi_piece_board(
         axis=0,
     )
     bg_med = np.median(border, axis=0)
-    bg_mad = np.maximum(np.median(np.abs(border - bg_med), axis=0), np.array([4.0, 2.5, 2.5]))
+    bg_mad = np.maximum(np.median(np.abs(border - bg_med), axis=0), np.array([6.0, 3.5, 3.5]))
 
-    # Delta-E distance from cutting board background
+    L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
+    chroma = np.sqrt(a * a + b * b)
+
+    # Delta-E distance from cutting board background, rejecting soft neutral drop shadows
     de = np.sqrt(np.sum(((lab - bg_med[None, None, :]) / (bg_mad[None, None, :] * 1.4)) ** 2, axis=-1))
-    fg = de > 3.2
+    is_soft_shadow = (bg_med[0] > 70.0) & (chroma < 12.0) & (L > 42.0)
+    fg = (de > 3.2) & (~is_soft_shadow)
     fg = ndimage.binary_closing(fg, iterations=2)
     fg = ndimage.binary_fill_holes(fg)
     fg = ndimage.binary_opening(fg, iterations=1)
 
     # 2. Classify pixels into tissues in CIE L*a*b* + local texture variance
-    L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
-    chroma = np.sqrt(a * a + b * b)
     # Local luminance std differentiates smooth cortical bone vs porous trabecular marrow
     L_mean = ndimage.uniform_filter(L, size=5)
     L_sq = ndimage.uniform_filter(L * L, size=5)
     L_std = np.sqrt(np.maximum(L_sq - L_mean * L_mean, 0.0))
 
     tissue = np.zeros((H, W), dtype=np.int32)
-    # Veg: green celery/herbs (a < -5) OR vivid orange carrot (a > 12 & b > 28)
-    is_veg = fg & ((a < -5.0) | ((a > 12.0) & (b > 28.0) & (L > 35.0)))
+    # Veg: green celery/herbs (a < -6) OR true orange carrot (hue b > 0.90*a, not warm red beef!)
+    is_veg = fg & ((a < -6.0) | ((a > 10.0) & (b > 28.0) & (b > 0.90 * a) & (L > 35.0)))
     # Cortical bone: high luminance, low chroma ivory/white rim
-    is_cort = fg & (~is_veg) & (L > 68.0) & (chroma < 18.0)
-    # Collagenous lean meat/shank: strong red a* > 16 and darker luminance
-    is_meat = fg & (~is_veg) & (~is_cort) & (a > 16.0) & (L < 58.0)
+    is_cort = fg & (~is_veg) & (L > 72.0) & (chroma < 16.0)
+    # Collagenous lean meat/shank: strong red (a > 14 and a > b*0.85, including bright red highlights)
+    is_meat = fg & (~is_veg) & (~is_cort) & (a > 14.0) & (a >= 0.85 * b) & (L < 74.0)
     # Trabecular spongy marrow/cartilage: remaining pink/tan/textured interior
     is_trab = fg & (~is_veg) & (~is_cort) & (~is_meat)
     # Reassign high-texture white-ish marrow pockets to trabecular
@@ -150,9 +152,40 @@ def parse_multi_piece_board(
     tissue[is_cort] = 3
     tissue[is_veg] = 4
 
-    # 3. Connected-component multi-piece instance extraction
+    # 3. Connected-component + dark-crevice / distance-transform splitting for touching piles
     labeled, n_raw = ndimage.label(fg)
-    min_area_px = max(20, int(0.8 * (px_per_cm**2)))  # Ignore tiny scraps < 0.8 cm^2
+    # If a single component is huge (> 35 cm^2) with internal dark contact creases between touching pieces,
+    # split along dark crevices using distance-seeded Voronoi assignment
+    min_area_px = max(20, int(0.8 * (px_per_cm**2)))
+    split_labeled = np.zeros_like(labeled)
+    next_cid = 1
+    for cid in range(1, n_raw + 1):
+        mask_c = labeled == cid
+        area_cm2 = float(np.sum(mask_c)) / (px_per_cm**2)
+        if area_cm2 > 38.0:
+            # Find bright interior cores (excluding dark shadows/creases between stacked cubes)
+            L_p25 = float(np.percentile(L[mask_c], 28))
+            bright_core = mask_c & (L > L_p25)
+            dist = ndimage.distance_transform_edt(bright_core)
+            min_sep = max(5, int(1.6 * px_per_cm))
+            local_max = (dist == ndimage.maximum_filter(dist, size=min_sep)) & (dist > max(3.0, 0.55 * px_per_cm))
+            seeds, n_seeds = ndimage.label(local_max)
+            if n_seeds >= 2:
+                # Assign each pixel in mask_c to nearest seed via Euclidean distance transform
+                _, nearest_idx = ndimage.distance_transform_edt(seeds == 0, return_indices=True)
+                assigned = seeds[nearest_idx[0], nearest_idx[1]]
+                for sid in range(1, n_seeds + 1):
+                    sub = mask_c & (assigned == sid)
+                    if int(np.sum(sub)) >= min_area_px:
+                        split_labeled[sub] = next_cid
+                        next_cid += 1
+                continue
+        if int(np.sum(mask_c)) >= min_area_px:
+            split_labeled[mask_c] = next_cid
+            next_cid += 1
+
+    labeled = split_labeled
+    n_raw = next_cid - 1
 
     raw_pieces = []
     for cid in range(1, n_raw + 1):
