@@ -85,7 +85,13 @@ def parse_board_foundation(
     px_per_cm = float(W) / float(board_width_cm)
 
     # --- 1. OWLv2 Open-Vocab Instance Detection ---
-    prompts = [["raw red beef meat piece", "bone with marrow", "green herb or vegetable"]]
+    # 0=meat, 1=bone/marrow, 2=mirepoix/onion/leek/carrot/celery/herb, 3=salt/peppercorn garnish
+    prompts = [[
+        "raw red beef meat or short rib",
+        "beef marrow bone",
+        "carrot, celery, leek, white onion, garlic, or green herb",
+        "salt bowl or black peppercorns",
+    ]]
     owl_proc = Owlv2Processor.from_pretrained("google/owlv2-base-patch16-ensemble")
     owl_model = Owlv2ForObjectDetection.from_pretrained("google/owlv2-base-patch16-ensemble").to(device)
     owl_inputs = owl_proc(text=prompts, images=img, return_tensors="pt").to(device)
@@ -98,14 +104,16 @@ def parse_board_foundation(
 
     boxes = det["boxes"].cpu().numpy()
     scores = det["scores"].cpu().numpy()
-    labels = det["labels"].cpu().numpy()  # 0=meat, 1=bone, 2=veg
+    labels = det["labels"].cpu().numpy()  # 0=meat, 1=bone, 2=veg, 3=salt/spice (ignored in solid mass)
 
-    # Greedy NMS per class (keep bone boxes even if inside a meat shank!)
+    # Greedy NMS per class (keep bone boxes even if inside a meat shank; skip salt/spice class 3)
     kept = []
     order = np.argsort(-scores)
     for idx in order:
         b = boxes[idx]
         lbl = int(labels[idx])
+        if lbl == 3:
+            continue
         if any(k[1] == lbl and _box_iou(b, k[0]) > 0.45 for k in kept):
             continue
         kept.append((b, lbl, float(scores[idx])))
@@ -356,10 +364,14 @@ def parse_board_foundation(
         if p.max_tau_esc_cm > 1.05 and p.cortical_frac > 0.08
     ]
 
+    # Calibrated 3D height field Z(x,y) [cm] from Depth Anything V2
+    height_cm_map = np.where(instance_map > 0, alpha_z_cm * rel_height_norm, 0.0).astype(np.float32)
+
     return CuttingBoardAnalysis(
         image_rgb=rgb,
         instance_map=instance_map,
         tissue_map=tissue,
+        height_cm_map=height_cm_map,
         px_per_cm=px_per_cm,
         inferred_thickness_cm=inferred_thick,
         meat_bone_pieces=meat_bone_pieces,

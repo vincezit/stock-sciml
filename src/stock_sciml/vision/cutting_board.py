@@ -46,6 +46,7 @@ class CuttingBoardAnalysis:
     image_rgb: np.ndarray                # (H, W, 3) float32 in [0, 1]
     instance_map: np.ndarray             # (H, W) int32 (0=board, 1..M=piece_id)
     tissue_map: np.ndarray               # (H, W) int32 (0=board, 1=meat, 2=trab, 3=cort, 4=veg)
+    height_cm_map: np.ndarray            # (H, W) float32 reconstructed 3D height Z(x,y) [cm]
     px_per_cm: float
     inferred_thickness_cm: float
     meat_bone_pieces: list[DetectedPiece]
@@ -293,10 +294,21 @@ def parse_multi_piece_board(
         if p.max_tau_esc_cm > 1.05 and p.cortical_frac > 0.08
     ]
 
+    # Smooth 3D relief height map from Euclidean distance transform scaled to inferred_thickness_cm
+    fg_union = instance_map > 0
+    dist_fg = ndimage.distance_transform_edt(fg_union).astype(np.float32)
+    max_d = max(float(np.max(dist_fg)), 1.0)
+    height_cm_map = np.where(
+        fg_union,
+        inferred_thick * np.sqrt(np.clip(dist_fg / max_d, 0.0, 1.0)),
+        0.0,
+    ).astype(np.float32)
+
     return CuttingBoardAnalysis(
         image_rgb=rgb,
         instance_map=instance_map,
         tissue_map=tissue,
+        height_cm_map=height_cm_map,
         px_per_cm=px_per_cm,
         inferred_thickness_cm=inferred_thick,
         meat_bone_pieces=meat_bone_pieces,

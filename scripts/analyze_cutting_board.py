@@ -50,23 +50,29 @@ from stock_sciml.vision.foundation_board import (
 def _load_trained_model(out_dir: Path, preset) -> tuple[GeodesicDINOZAUR2D, object | None]:
     candidates = [
         out_dir / "best_geodesic_dinozaur.eqx",
+        out_dir / "best_geodesic_dinozaur_v2.eqx",
         REPO_ROOT / "experiments" / "l4_runs" / "best_geodesic_dinozaur.eqx",
+        REPO_ROOT / "experiments" / "best_geodesic_dinozaur_v2.eqx",
         REPO_ROOT / "experiments" / "best_geodesic_dinozaur.eqx",
     ]
-    ckpt = next((p for p in candidates if p.exists()), None)
     key = jax.random.PRNGKey(2026)
     template = GeodesicDINOZAUR2D(width=32, modes=12, depth=4, key=jax.random.fold_in(key, 4))
-    if ckpt is not None:
-        model = eqx.tree_deserialise_leaves(ckpt, template)
-        cache_cpu = REPO_ROOT / "data" / "beef_composite_cpu_v2_32.npz"
-        cache_l4 = REPO_ROOT / "data" / "beef_composite_l4_v2_32.npz"
-        cache = cache_l4 if cache_l4.exists() else cache_cpu
-        if cache.exists():
-            splits = load_or_generate_dataset(preset, cache)
-            va_b = to_jax_batch(splits["val"])
-            posterior = fit_spectral_laplace_posterior(model, va_b, prior_prec=2.0, max_samples=64)
-            return model, posterior
-        return model, None
+    for ckpt in candidates:
+        if not ckpt.exists():
+            continue
+        try:
+            model = eqx.tree_deserialise_leaves(ckpt, template)
+            cache_cpu = REPO_ROOT / "data" / "beef_composite_cpu_v2_32.npz"
+            cache_l4 = REPO_ROOT / "data" / "beef_composite_l4_v2_32.npz"
+            cache = cache_l4 if cache_l4.exists() else cache_cpu
+            if cache.exists():
+                splits = load_or_generate_dataset(preset, cache)
+                va_b = to_jax_batch(splits["val"])
+                posterior = fit_spectral_laplace_posterior(model, va_b, prior_prec=2.0, max_samples=64)
+                return model, posterior
+            return model, None
+        except Exception:
+            continue
     return template, None
 
 
@@ -77,10 +83,14 @@ def _render_cutting_board_playbook(
     preset,
     out_path: Path,
 ) -> None:
-    fig, axes = plt.subplots(1, 3, figsize=(16.5, 4.9), dpi=160)
+    fig = plt.figure(figsize=(14.5, 9.2), dpi=160)
+    ax0 = fig.add_subplot(2, 2, 1)
+    ax1 = fig.add_subplot(2, 2, 2)
+    ax2 = fig.add_subplot(2, 2, 3, projection="3d")
+    ax3 = fig.add_subplot(2, 2, 4)
 
     # Panel 1: Original photo + bounding boxes & Varadhan bottleneck callouts
-    axes[0].imshow(board.image_rgb)
+    ax0.imshow(board.image_rgb)
     for p in board.meat_bone_pieces + board.veg_pieces:
         y0, x0, y1, x1 = p.bbox_px
         is_bot = p.piece_id in board.bottleneck_piece_ids
@@ -94,8 +104,8 @@ def _render_cutting_board_playbook(
             ec, lw = "#00C7BE", 1.6
             tag = f"#{p.piece_id} OK ({p.est_weight_g:.0f}g)"
         rect = patches.Rectangle((x0, y0), x1 - x0, y1 - y0, linewidth=lw, edgecolor=ec, facecolor="none")
-        axes[0].add_patch(rect)
-        axes[0].text(
+        ax0.add_patch(rect)
+        ax0.text(
             x0,
             max(y0 - 4, 8),
             tag,
@@ -104,29 +114,55 @@ def _render_cutting_board_playbook(
             fontweight="bold",
             bbox=dict(facecolor=ec, alpha=0.82, pad=1.2, edgecolor="none"),
         )
-    axes[0].set_title(
-        f"1. Cutting-Board Photo -> {len(board.meat_bone_pieces)} Meat/Bone + {len(board.veg_pieces)} Veg\n"
-        f"(Scale: {board.px_per_cm:.1f} px/cm | Inferred 3D Height: {board.inferred_thickness_cm:.1f} cm)"
+    ax0.set_title(
+        f"1. Photo -> {len(board.meat_bone_pieces)} Meat/Bone + {len(board.veg_pieces)} Veg\n"
+        f"(Scale: {board.px_per_cm:.1f} px/cm | Mean 3D Height: {board.inferred_thickness_cm:.1f} cm)"
     )
-    axes[0].set_xticks([])
-    axes[0].set_yticks([])
+    ax0.set_xticks([])
+    ax0.set_yticks([])
 
-    # Panel 2: Tissue Segmentation + Cortical Barrier Map
+    # Panel 2: 2D Multi-Tissue Segmentation + Cortical Barrier Map
     cmap_rgb = np.zeros((*board.tissue_map.shape, 3), dtype=np.float32)
     cmap_rgb[board.tissue_map == 0] = [0.12, 0.14, 0.18]   # board
     cmap_rgb[board.tissue_map == 1] = [0.78, 0.22, 0.24]   # meat
     cmap_rgb[board.tissue_map == 2] = [0.92, 0.62, 0.54]   # trabecular marrow
     cmap_rgb[board.tissue_map == 3] = [0.96, 0.95, 0.88]   # cortical bone barrier
     cmap_rgb[board.tissue_map == 4] = [0.35, 0.78, 0.36]   # mirepoix
-    axes[1].imshow(cmap_rgb)
-    axes[1].set_title("2. CIE L*a*b* Multi-Tissue Segmentation\n(White=Cortical Wall, Pink=Marrow, Red=Meat, Green=Veg)")
-    axes[1].set_xticks([])
-    axes[1].set_yticks([])
+    ax1.imshow(cmap_rgb)
+    ax1.set_title("2. Multi-Tissue Segmentation\n(White=Cortical Wall, Pink=Marrow, Red=Meat, Green=Veg)")
+    ax1.set_xticks([])
+    ax1.set_yticks([])
 
-    # Panel 3: Batched Geodesic-DINOZAUR Extraction Curve + Laplace UQ & Playbook
+    # Panel 3: Reconstructed 3D Multi-Tissue Relief Surface (X, Y, Z in physical cm!)
+    H, W = board.height_cm_map.shape
+    step = max(1, max(H, W) // 96)
+    z_sub = board.height_cm_map[::step, ::step]
+    c_sub = cmap_rgb[::step, ::step]
+    xs_cm = np.linspace(0.0, float(W) / board.px_per_cm, z_sub.shape[1])
+    ys_cm = np.linspace(0.0, float(H) / board.px_per_cm, z_sub.shape[0])
+    X3, Y3 = np.meshgrid(xs_cm, ys_cm)
+    ax2.plot_surface(
+        X3,
+        Y3,
+        z_sub,
+        facecolors=c_sub,
+        rstride=1,
+        cstride=1,
+        linewidth=0,
+        antialiased=True,
+        shade=True,
+    )
+    ax2.view_init(elev=42, azim=-62)
+    ax2.set_xlabel("X (cm)", fontsize=8)
+    ax2.set_ylabel("Y (cm)", fontsize=8)
+    ax2.set_zlabel("Height Z (cm)", fontsize=8)
+    ax2.set_zlim(0.0, max(float(np.max(z_sub)) * 1.35, 4.0))
+    ax2.set_title("3. Reconstructed 3D Tissue Relief (Depth-Calibrated cm)")
+
+    # Panel 4: Batched Geodesic-DINOZAUR Extraction Curve + Laplace UQ & Playbook
     t = pred.times_min
-    axes[2].plot(t, pred.bath_hmw_mean, color="#4C72B0", lw=2.3, label="Effective Bloom Gelatin (g/L)")
-    axes[2].fill_between(
+    ax3.plot(t, pred.bath_hmw_mean, color="#4C72B0", lw=2.3, label="Effective Bloom Gelatin (g/L)")
+    ax3.fill_between(
         t,
         np.maximum(pred.bath_hmw_mean - 1.64 * pred.bath_hmw_std, 0.0),
         pred.bath_hmw_mean + 1.64 * pred.bath_hmw_std,
@@ -134,21 +170,21 @@ def _render_cutting_board_playbook(
         alpha=0.18,
         label="90% Laplace Credible Band",
     )
-    axes[2].axhline(preset.quality_thresholds.gel_solid_puck_g_l, color="k", ls="--", lw=1.1, label="Solid Gel (13 g/L)")
-    axes[2].axvline(pred.optimal_time_min, color="#55A868", ls=":", lw=1.8, label=f"Optimal: {pred.optimal_time_min:.0f} ± {pred.optimal_time_std:.0f}m")
-    ax_r = axes[2].twinx()
+    ax3.axhline(preset.quality_thresholds.gel_solid_puck_g_l, color="k", ls="--", lw=1.1, label="Solid Gel (13 g/L)")
+    ax3.axvline(pred.optimal_time_min, color="#55A868", ls=":", lw=1.8, label=f"Optimal: {pred.optimal_time_min:.0f} ± {pred.optimal_time_std:.0f}m")
+    ax_r = ax3.twinx()
     ax_r.plot(t, pred.off_flavor_mean, color="#C44E52", ls="-.", lw=1.8, label="Off-Flavor Index")
     ax_r.set_ylabel("Off-Flavor Index", color="#C44E52")
-    axes[2].set_xlabel("Pressure-Cook Time (min)")
-    axes[2].set_ylabel("Bath HMW Gelatin (g/L)", color="#4C72B0")
-    axes[2].set_title(
-        f"3. Batched Geodesic-DINOZAUR Playbook\n"
+    ax3.set_xlabel("Pressure-Cook Time (min)")
+    ax3.set_ylabel("Bath HMW Gelatin (g/L)", color="#4C72B0")
+    ax3.set_title(
+        f"4. Batched Geodesic-DINOZAUR v2 Playbook\n"
         f"(pH={meta['buffered_ph']}, V_eff={meta['effective_water_l']}L, Salt={meta['salt_g_l']}g/L)"
     )
-    axes[2].grid(alpha=0.25)
-    axes[2].legend(fontsize=7.2, loc="upper left")
+    ax3.grid(alpha=0.25)
+    ax3.legend(fontsize=7.5, loc="upper left")
 
-    fig.suptitle("End-to-End Cutting-Board Photo -> Multi-Piece Varadhan Geodesic -> Pressure-Cooker Playbook", fontsize=12.5, fontweight="bold")
+    fig.suptitle("End-to-End Photo -> 3D Multi-Tissue Reconstruction -> Varadhan Geodesic Pressure-Cooker Playbook", fontsize=12.5, fontweight="bold")
     fig.tight_layout()
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
