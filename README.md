@@ -42,6 +42,13 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 
 ![Industrial Autoclave Dual-Use Twin](experiments/industrial_autoclave_twin.png)
 
+### 5. Cutting-Board Photo $\to$ Multi-Piece Varadhan Geodesic Playbook & Counterfactual Sensitivity Audit
+*CIE $L^*a^*b^*$ multi-piece segmentation preserves true physical scale (`px/cm`), recovers 3D piece thickness from kitchen-scale mass, runs all pieces in a single `jax.vmap` `Geodesic-DINOZAUR` batch, and tracks exact FVM PDE partial derivatives across Water Volume, Salt (`NaCl`), Mirepoix/Acid, and 3D Thickness:*
+
+![Cutting-Board Photo to Pressure-Cooker Playbook](experiments/cutting_board_to_playbook_demo.png)
+
+![Counterfactual Parameter Sensitivity Audit](experiments/counterfactual_sensitivity_audit.png)
+
 ---
 
 ## Verified Local CPU Benchmark Table (`experiments/sweep_summary.csv`)
@@ -67,9 +74,14 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 uv sync
 uv run pytest -v
 
-# 2. Reproduce local CPU sweep, UQ, culinary validation & industrial twin
+# 2. Reproduce local CPU sweep, UQ, culinary validation, industrial twin & cutting-board demo
 uv run python scripts/run_geodesic_dinozaur_sweep.py --mode cpu --out_dir experiments
 uv run python scripts/validate_culinary_and_industrial.py --out_dir experiments
+uv run python scripts/analyze_cutting_board.py --demo --out_dir experiments
+
+# 3. Analyze your own top-down cutting-board photo
+uv run python scripts/analyze_cutting_board.py --image my_board.jpg \
+    --board_width_cm 36 --meat_g 1400 --veg_g 350 --water_l 2.5 --salt_g 0 --pressure_psi 15
 ```
 
 ### Scaling to NVIDIA L4 GPU on Google Colab (Git Push/Pull)

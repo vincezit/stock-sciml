@@ -52,21 +52,33 @@ def solve_cut_fvm(
     salt_g_l: float = 0.0,
     veg_mass_frac: float = 0.15,
     veg_stage_time_min: float | None = None,
+    thickness_cm: float = 3.5,
     ea1_offset_kj_mol: float = 0.0,
     diff_scale: float = 1.0,
     n_snaps: int = 8,
     total_time_min: float = 240.0,
     substeps_per_snap: int = 40,
 ) -> FVMResult:
-    """Run exact conservative 2D Finite-Volume reaction-diffusion coupled to a finite bath."""
+    """Run exact conservative 2D/2.5D Finite-Volume reaction-diffusion coupled to a finite bath.
+
+    Includes:
+      - Vegetable moisture release (~88% water) into effective bath volume V_eff
+      - Low-water submersion penalty (< 0.85 L/kg) & viscosity boundary-layer damping
+      - 2.5D vertical thickness escape channel (for permeable non-cortical tissue of thickness H)
+      - Exact global mass conservation between solid interior and finite bath
+    """
     nx, ny = geom.d_base.shape
     h = geom.domain_cm / float(nx)
     cell_area = h * h
 
     solid = 1.0 - geom.mask_bath
     solid_area = jnp.maximum(jnp.sum(solid) * cell_area, 1e-4)
-    # Effective 2D bath area matching physical water-to-solid volume ratio
-    bath_area = jnp.maximum(water_to_solid_ratio * solid_area, 1e-3)
+    # Mirepoix is ~88% water, adding free liquid volume to the finite bath
+    veg_ratio = veg_mass_frac / jnp.maximum(1.0 - veg_mass_frac, 0.25)
+    eff_water_ratio = jnp.maximum(water_to_solid_ratio + 0.88 * veg_ratio, 0.4)
+    bath_area = jnp.maximum(eff_water_ratio * solid_area, 1e-3)
+    # Partial-submersion penalty if water volume is too low to fully cover solids (< 0.85 L/kg)
+    submersion_factor = jnp.clip(eff_water_ratio / 0.85, 0.45, 1.0)
 
     # Identify solid cells adjacent to bath (exact exterior interface for Robin mass exchange)
     bath_nb = (
@@ -78,10 +90,16 @@ def solve_cut_fvm(
     # Weight Robin transfer by local permeability so impermeable cortical bone stays sealed!
     d_ref = jnp.maximum(preset.transport.d_meat_cm2_min, 1e-4)
     perm_factor = jnp.clip(geom.d_base / d_ref, 0.0, 1.5)
+    # 2.5D vertical face escape rate (thin slices escape vertically faster than thick chunks;
+    # zero in cortical bone because perm_factor ~ 1e-4)
+    z_half = jnp.maximum(0.5 * jnp.asarray(thickness_cm, dtype=jnp.float32), 0.4)
+    vert_escape = solid * perm_factor * (0.35 * preset.transport.d_meat_cm2_min / (z_half * z_half))
     robin_coeff = (
-        solid
-        * (bath_nb * preset.transport.robin_mass_transfer_cm_min / h)
-        * perm_factor
+        submersion_factor
+        * (
+            solid * (bath_nb * preset.transport.robin_mass_transfer_cm_min / h) * perm_factor
+            + vert_escape
+        )
     )
 
     dt_snap = total_time_min / float(n_snaps)
@@ -148,9 +166,9 @@ def solve_cut_fvm(
         diff_hmw = _fvm_div(g_hmw, d_hmw)
         diff_lmw = _fvm_div(p_lmw, d_lmw)
 
-        # Exact conservative Robin exchange with finite bath (b_hmw, b_lmw in g/cm^3)
-        # Clamp exchange rate for unconditional positivity
-        r_ex = jnp.minimum(robin_coeff, 0.35 / jnp.maximum(dt, 1e-6))
+        # Exact conservative Robin exchange with finite bath + gelatin viscosity boundary damping
+        visc_damp = 1.0 / (1.0 + 18.0 * jnp.maximum(b_hmw, 0.0))
+        r_ex = jnp.minimum(robin_coeff * visc_damp, 0.35 / jnp.maximum(dt, 1e-6))
         j_hmw = r_ex * (g_hmw - b_hmw)
         j_lmw = r_ex * (p_lmw - b_lmw)
 

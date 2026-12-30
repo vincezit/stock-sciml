@@ -118,3 +118,37 @@ def test_cutting_board_image_parser_and_industrial_preset(tmp_path: Path):
     assert float(ind_res.mass_balance_err) < 1e-4
     assert float(ind_res.bath_hmw_g_l[-1]) > 1.0
 
+
+def test_counterfactual_water_salt_veg_thickness_and_multi_piece_board(tmp_path: Path):
+    from stock_sciml.physics.thermodynamics import compute_buffered_ph, effective_bloom_gel_g_l
+    from stock_sciml.vision.cutting_board import (
+        generate_demo_cutting_board_photo,
+        parse_multi_piece_board,
+    )
+
+    preset = load_preset("beef_pressure_stock")
+    geom = build_cut_geometry("crosscut_ring", preset, grid_n=24, size_cm=3.4)
+
+    # 1. Water dilution monotonicity
+    r_low_w = solve_cut_fvm(geom, preset, gauge_pressure_kpa=103.42, hold_time_min=120.0, water_to_solid_ratio=1.4, n_snaps=4, total_time_min=120.0)
+    r_high_w = solve_cut_fvm(geom, preset, gauge_pressure_kpa=103.42, hold_time_min=120.0, water_to_solid_ratio=3.5, n_snaps=4, total_time_min=120.0)
+    assert float(r_low_w.bath_hmw_g_l[-1]) > float(r_high_w.bath_hmw_g_l[-1]) * 1.4
+
+    # 2. Buffered pH + high-salt Bloom depression + 3D thickness escape
+    ph_plain = compute_buffered_ph(1400.0, 0.0)
+    ph_acid = compute_buffered_ph(1400.0, 400.0, tomato_paste_g=40.0, vinegar_ml=30.0)
+    assert ph_acid < ph_plain - 0.5
+    assert float(effective_bloom_gel_g_l(20.0, 25.0)) < float(effective_bloom_gel_g_l(20.0, 0.0))
+
+    r_thin = solve_cut_fvm(geom, preset, gauge_pressure_kpa=103.42, hold_time_min=90.0, thickness_cm=1.5, n_snaps=4, total_time_min=90.0)
+    r_thick = solve_cut_fvm(geom, preset, gauge_pressure_kpa=103.42, hold_time_min=90.0, thickness_cm=5.5, n_snaps=4, total_time_min=90.0)
+    assert float(r_thin.extraction_frac[-1]) > float(r_thick.extraction_frac[-1])
+
+    # 3. Multi-piece cutting board photo segmentation & bottleneck detection
+    board_img = generate_demo_cutting_board_photo(tmp_path / "demo_board.png")
+    analysis = parse_multi_piece_board(board_img, preset, board_width_cm=36.0, total_meat_bone_g=1400.0, total_veg_g=350.0, grid_n=32)
+    assert len(analysis.meat_bone_pieces) >= 5
+    assert len(analysis.veg_pieces) >= 2
+    assert len(analysis.bottleneck_piece_ids) >= 1
+    assert 1.5 <= analysis.inferred_thickness_cm <= 6.5
+

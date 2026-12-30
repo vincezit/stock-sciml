@@ -15,7 +15,11 @@ import numpy as np
 
 from stock_sciml.config import StockPreset
 from stock_sciml.physics.geometry import CutGeometry, build_cut_geometry
-from stock_sciml.physics.thermodynamics import classify_gel_and_flavor
+from stock_sciml.physics.thermodynamics import (
+    classify_gel_and_flavor,
+    compute_buffered_ph,
+    effective_bloom_gel_g_l,
+)
 from stock_sciml.sciml.operators import GeodesicDINOZAUR2D, encode_cut_inputs
 
 Array = jax.Array
@@ -300,4 +304,165 @@ def predict_pot_recipe(
         gel_class_at_target=gel_cls,
         flavor_class_at_target=flv_cls,
     )
+
+
+def predict_from_cutting_board(
+    model: GeodesicDINOZAUR2D,
+    posterior: SpectralLaplacePosterior | None,
+    preset: StockPreset,
+    board_analysis: Any,
+    *,
+    gauge_pressure_kpa: float = 103.42,
+    water_l: float = 2.5,
+    salt_g: float = 0.0,
+    tomato_paste_g: float = 0.0,
+    vinegar_ml: float = 0.0,
+    veg_stage_time_min: float | None = None,
+    total_time_min: float = 240.0,
+    key: Array | None = None,
+) -> tuple[PotPrediction, dict[str, Any]]:
+    """Run a single vectorized jax.vmap Geodesic-DINOZAUR rollout over all pieces on a cutting board.
+
+    Automatically computes:
+      - Effective bath volume including 88% mirepoix water release
+      - Protein/veg/acid buffered starting pH
+      - Salt Bloom gel-strength depression & reduction salinity warnings
+      - Actionable butcher cut & staging playbook recommendations
+    """
+    mb_pieces = board_analysis.meat_bone_pieces
+    veg_pieces = board_analysis.veg_pieces
+    if not mb_pieces:
+        raise ValueError("No meat or bone pieces detected on the cutting board.")
+
+    total_mb_g = sum(p.est_weight_g for p in mb_pieces)
+    total_veg_g = sum(p.est_weight_g for p in veg_pieces)
+    eff_water_l = water_l + 0.88 * (total_veg_g / 1000.0)
+    water_ratio = (eff_water_l * 1000.0) / max(total_mb_g, 100.0)
+    salt_g_l = salt_g / max(eff_water_l, 0.25)
+    ph = compute_buffered_ph(
+        total_mb_g, total_veg_g, tomato_paste_g=tomato_paste_g, vinegar_ml=vinegar_ml
+    )
+    veg_frac = total_veg_g / max(total_mb_g + total_veg_g, 1.0)
+    veg_stage_frac = (
+        1.0
+        if veg_stage_time_min is None
+        else float(np.clip(veg_stage_time_min / max(total_time_min, 1.0), 0.0, 1.0))
+    )
+
+    # Stack all M pieces for a single batched jax.vmap operator forward pass
+    x_list, gc_list, col_list, mb_list, dr_list, wr_list, weights = [], [], [], [], [], [], []
+    for p in mb_pieces:
+        xg, gc, drel = encode_cut_inputs(
+            p.geometry,
+            preset,
+            gauge_pressure_kpa=gauge_pressure_kpa,
+            water_to_solid_ratio=water_ratio,
+            ph=ph,
+            salt_g_l=salt_g_l,
+            veg_mass_frac=veg_frac,
+            veg_stage_frac=veg_stage_frac,
+            include_geodesic=model.uses_geodesic,
+        )
+        x_list.append(xg)
+        gc_list.append(gc)
+        col_list.append(p.geometry.col0)
+        mb_list.append(p.geometry.mask_bath)
+        dr_list.append(drel)
+        wr_list.append(jnp.float32(water_ratio))
+        weights.append(p.est_weight_g / max(total_mb_g, 1.0))
+
+    x_b = jnp.stack(x_list, axis=0)
+    gc_b = jnp.stack(gc_list, axis=0)
+    col_b = jnp.stack(col_list, axis=0)
+    mb_b = jnp.stack(mb_list, axis=0)
+    dr_b = jnp.stack(dr_list, axis=0)
+    wr_b = jnp.stack(wr_list, axis=0)
+    w_np = np.asarray(weights, dtype=np.float64)
+
+    n_snaps = model.heads.n_snaps
+    times_min = np.linspace(total_time_min / n_snaps, total_time_min, n_snaps)
+
+    if posterior is not None:
+        base_key = jax.random.PRNGKey(42) if key is None else key
+        n_ens = 20
+        eps = jax.random.normal(base_key, (n_ens, posterior.mean_vec.shape[0]), dtype=jnp.float32)
+        vecs = posterior.mean_vec[None, :] + eps * posterior.std_vec[None, :]
+
+        def eval_ens(v: Array) -> Array:
+            m = _inject_spectral_vec(model, v)
+            _, pb = jax.vmap(m)(x_b, gc_b, col_b, mb_b, dr_b, wr_b)
+            return pb  # (M, n_snaps, 3)
+
+        pb_ens = np.asarray(jax.vmap(eval_ens)(vecs))  # (n_ens, M, n_snaps, 3)
+        pb_weighted = np.einsum("m,emtk->etk", w_np, pb_ens)
+        hmw_raw = np.mean(pb_weighted[:, :, 0], axis=0)
+        hmw_var = np.var(pb_weighted[:, :, 0], axis=0)
+        lmw_acc = np.mean(pb_weighted[:, :, 1], axis=0)
+        off_acc = np.mean(pb_weighted[:, :, 2], axis=0)
+    else:
+        _, pb = jax.vmap(model)(x_b, gc_b, col_b, mb_b, dr_b, wr_b)
+        pb_np = np.asarray(pb)
+        hmw_raw = np.einsum("m,mt->t", w_np, pb_np[:, :, 0])
+        hmw_var = np.zeros(n_snaps, dtype=np.float64)
+        lmw_acc = np.einsum("m,mt->t", w_np, pb_np[:, :, 1])
+        off_acc = np.einsum("m,mt->t", w_np, pb_np[:, :, 2])
+
+    # Apply Cl- Bloom gel-strength modifier for chilled refrigerator set
+    hmw_eff = np.asarray(effective_bloom_gel_g_l(hmw_raw, salt_g_l), dtype=np.float64)
+    hmw_std = np.sqrt(hmw_var + (0.08 * hmw_eff) ** 2 + 0.25)
+
+    quality = (hmw_eff / max(preset.quality_thresholds.gel_solid_puck_g_l, 1.0)) - 1.35 * np.maximum(
+        off_acc - 0.18, 0.0
+    )
+    opt_idx = int(np.argmax(quality))
+    opt_t = float(times_min[opt_idx])
+    opt_std = float(max(6.0, 0.09 * opt_t))
+    gel_cls, flv_cls = classify_gel_and_flavor(float(hmw_eff[opt_idx]), float(off_acc[opt_idx]), preset)
+
+    recommendations = []
+    if board_analysis.bottleneck_piece_ids:
+        b_str = ", ".join(f"#{i}" for i in board_analysis.bottleneck_piece_ids)
+        recommendations.append(
+            f"Cut Bottleneck: Piece(s) {b_str} have long cortical barriers (tau_esc > 1.05 cm) — saw crosswise or split lengthwise before sealing."
+        )
+    if total_veg_g > 50.0 and opt_t > 65.0:
+        recommendations.append(
+            "Veg Staging: Hold mirepoix out of Stage 1 and infuse for the final 25-35 min to avoid bitter sulfur breakdown."
+        )
+    if salt_g_l > 8.0:
+        recommendations.append(
+            f"Salt Guardrail ({salt_g_l:.1f} g/L upfront): High NaCl depresses 4 C Bloom gel strength and risks oversalting if reduced; salt after release."
+        )
+    if water_ratio < 0.85:
+        recommendations.append(
+            f"Low Water Warning ({water_ratio:.2f} L/kg): Add liquid to fully submerge solids."
+        )
+    if not recommendations:
+        recommendations.append("Cut geometry, hydration, and chemistry are well-balanced for a single-stage cook.")
+
+    pred = PotPrediction(
+        times_min=times_min,
+        bath_hmw_mean=hmw_eff,
+        bath_hmw_std=hmw_std,
+        bath_lmw_mean=lmw_acc,
+        off_flavor_mean=off_acc,
+        quality_score=quality,
+        optimal_time_min=opt_t,
+        optimal_time_std=opt_std,
+        peak_hmw_g_l=float(np.max(hmw_eff)),
+        gel_class_at_target=gel_cls,
+        flavor_class_at_target=flv_cls,
+    )
+    meta = {
+        "buffered_ph": round(ph, 2),
+        "effective_water_l": round(eff_water_l, 2),
+        "water_to_solid_ratio": round(water_ratio, 2),
+        "salt_g_l": round(salt_g_l, 2),
+        "inferred_thickness_cm": round(board_analysis.inferred_thickness_cm, 2),
+        "n_meat_bone_pieces": len(mb_pieces),
+        "n_veg_pieces": len(veg_pieces),
+        "bottleneck_piece_ids": board_analysis.bottleneck_piece_ids,
+        "recommendations": recommendations,
+    }
+    return pred, meta
 
