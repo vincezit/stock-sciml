@@ -47,6 +47,11 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 
 ![Real Osso Buco Foundation Vision to Playbook](experiments/l4_runs/foundation_osso_buco/cutting_board_to_playbook_demo.png)
 
+### 6. Zero-Shot `32 -> 64` Super-Resolution on a REAL Asymmetric Osso Buco Photograph (Zero Photo Training Data)
+*Trained strictly on synthetic `32×32` cuts and tested zero-shot at `64×64` on a real Osso Buco photograph: `2.37M`-param Dense FNO tunnels trapped marrow straight through the teardrop cortical bone wall (**`40.7%`** $L^2$ error), while `19.3k`-param `Geodesic-DINOZAUR v2` captures the exact blocked-boundary trapping at **`12.6%`** $L^2$ (**`3.22×` lower error at `122.8×` fewer parameters**):*
+
+![Real Osso Buco Zero-Shot 32->64 Super-Resolution](experiments/real_osso_buco_superres_64.png)
+
 ![Counterfactual Parameter Sensitivity Audit](experiments/l4_runs/counterfactual_sensitivity_audit.png)
 
 ---

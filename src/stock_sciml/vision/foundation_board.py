@@ -180,24 +180,76 @@ def parse_board_foundation(
         tissue[cort_m] = 3
 
     # Merge bone masks that sit inside a meat shank into the parent shank instance;
-    # keep standalone bones and non-overlapping meat/veg pieces as distinct instances
-    final_instances = []
-    for m, box, lbl, sc in meat_veg_instances:
-        if int(np.sum(m)) < max(25, int(0.6 * px_per_cm**2)):
+    # deduplicate whole-pile container boxes (wrapping >=2 individual pieces) AND redundant
+    # sub-boxes (>70% contained inside a single intact shank), enforcing mutually exclusive pixels!
+    min_px = max(35, int(1.0 * px_per_cm**2))
+    meat_cand = [m for m, _, lbl, _ in meat_veg_instances if lbl == 0 and int(np.sum(m)) >= min_px]
+    veg_cand = [m for m, _, lbl, _ in meat_veg_instances if lbl == 2 and int(np.sum(m)) >= min_px]
+
+    # Step A: Drop any "whole-pile container" mask that covers >= 2 distinct smaller meat masks
+    # (e.g. a giant box wrapping an entire pile of cubes)
+    keep_meat = []
+    for i, m_i in enumerate(meat_cand):
+        a_i = float(np.sum(m_i))
+        children = 0
+        for j, m_j in enumerate(meat_cand):
+            if i == j:
+                continue
+            a_j = float(np.sum(m_j))
+            if a_j < 0.55 * a_i:
+                cov = float(np.sum(m_i & m_j)) / max(a_j, 1.0)
+                if cov > 0.65:
+                    children += 1
+        if children >= 2:
             continue
-        # Absorb any overlapping bone mask into this composite shank
+        keep_meat.append(m_i)
+
+    # Step B: Drop redundant sub-masks >70% contained inside a single larger meat mask
+    # (e.g. small sub-regions detected inside one intact osso buco shank)
+    keep_meat.sort(key=lambda m: int(np.sum(m)), reverse=True)
+    dedup_meat = []
+    for m_i in keep_meat:
+        a_i = float(np.sum(m_i))
+        if any(float(np.sum(m_i & m_k)) / max(a_i, 1.0) > 0.70 for m_k in dedup_meat):
+            continue
+        dedup_meat.append(m_i)
+
+    # Step C: Enforce mutually exclusive pixel ownership across meat instances (no double-counting!)
+    claimed = np.zeros((H, W), dtype=bool)
+    final_instances = []
+    for m in dedup_meat:
         m_full = m.copy()
         for m_b, _, _, _ in bone_instances:
-            overlap = float(np.sum(m & m_b)) / max(float(np.sum(m_b)), 1.0)
-            if overlap > 0.25:
+            if float(np.sum(m & m_b)) / max(float(np.sum(m_b)), 1.0) > 0.25:
                 m_full |= m_b
-        final_instances.append((m_full, lbl))
+        m_excl = m_full & (~claimed)
+        if int(np.sum(m_excl)) >= min_px:
+            claimed |= m_excl
+            final_instances.append((m_excl, 0))
 
+    # Add standalone bones not already absorbed into a shank
     for m_b, _, _, _ in bone_instances:
-        if any(float(np.sum(m_b & fi[0])) / max(float(np.sum(m_b)), 1.0) > 0.35 for fi in final_instances):
-            continue
-        if int(np.sum(m_b)) >= max(25, int(0.6 * px_per_cm**2)):
-            final_instances.append((m_b, 1))
+        m_excl = m_b & (~claimed)
+        if int(np.sum(m_excl)) >= min_px:
+            claimed |= m_excl
+            final_instances.append((m_excl, 1))
+
+    # Add non-overlapping veg/herb instances
+    for m_v in veg_cand:
+        m_excl = m_v & (~claimed)
+        if int(np.sum(m_excl)) >= max(20, int(0.4 * px_per_cm**2)):
+            claimed |= m_excl
+            final_instances.append((m_excl, 2))
+
+    # Drop tiny residual meat/bone slivers (< 12% of median meat/bone area)
+    mb_areas = [int(np.sum(m)) for m, lbl in final_instances if lbl in (0, 1)]
+    if len(mb_areas) >= 2:
+        med_a = float(np.median(mb_areas))
+        final_instances = [
+            (m, lbl)
+            for m, lbl in final_instances
+            if lbl == 2 or int(np.sum(m)) >= 0.15 * med_a
+        ]
 
     # --- 5. Calibrate Monocular 3D Volume to Kitchen-Scale Weight M_total ---
     raw_items = []

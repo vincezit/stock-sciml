@@ -86,7 +86,7 @@ def _render_cutting_board_playbook(
         is_bot = p.piece_id in board.bottleneck_piece_ids
         if is_bot:
             ec, lw = "#FF3B30", 2.4
-            tag = f"#{p.piece_id} CUT! (tau={p.max_tau_esc_cm:.2f}cm)"
+            tag = f"#{p.piece_id} CUT! {p.est_weight_g:.0f}g (tau={p.max_tau_esc_cm:.1f}cm)"
         elif p.dominant_tissue == "mirepoix":
             ec, lw = "#34C759", 1.5
             tag = f"#{p.piece_id} Veg ({p.est_weight_g:.0f}g)"

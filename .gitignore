@@ -11,6 +11,7 @@ data/*.npz
 data/*.h5
 *.ckpt
 *.eqx
+!experiments/l4_runs/*.eqx
 !experiments/*.png
 !experiments/*.gif
 !experiments/*.json
