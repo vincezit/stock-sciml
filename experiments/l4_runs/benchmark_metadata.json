@@ -1,0 +1,19 @@
+{
+  "mode": "l4",
+  "best_geodesic_run": "geodesic_dinozaur_m12_w32",
+  "param_compression_vs_fno12": 136.84,
+  "ood_l2_improvement_vs_fno12": 1.34,
+  "ood_l2_improvement_vs_vanilla_dinozaur": 1.18,
+  "superres_l2_improvement_vs_fno12": 1.27,
+  "laplace_fit_seconds": 6.318,
+  "mean_h_minus_1_id": 0.015659,
+  "mean_h_minus_1_ood": 0.02517,
+  "playbook_summary": {
+    "uncut_peak_hmw_g_l": 9.84482479095459,
+    "uncut_opt_min": 60.0,
+    "cross-cut_peak_hmw_g_l": 12.227994918823242,
+    "cross-cut_opt_min": 120.0,
+    "split_peak_hmw_g_l": 15.545083999633789,
+    "split_opt_min": 120.0
+  }
+}
