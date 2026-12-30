@@ -2,7 +2,7 @@
   "image": "benchmarks/test_photos/osso_buco.jpg",
   "optimal_time_min": 180.0,
   "optimal_time_std": 16.2,
-  "peak_effective_bloom_g_l": 9.34,
+  "peak_effective_bloom_g_l": 9.22,
   "gel_class": "soft_gel",
   "flavor_class": "clean",
   "chemistry_and_board": {
@@ -10,8 +10,8 @@
     "effective_water_l": 0.91,
     "water_to_solid_ratio": 2.02,
     "salt_g_l": 0.0,
-    "inferred_thickness_cm": 3.37,
-    "n_meat_bone_pieces": 3,
+    "inferred_thickness_cm": 3.88,
+    "n_meat_bone_pieces": 1,
     "n_veg_pieces": 1,
     "bottleneck_piece_ids": [
       1
