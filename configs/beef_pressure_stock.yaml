@@ -1,0 +1,62 @@
+name: beef_pressure_stock
+display_name: "Mature Beef Bones & Shank (Pressure-Cooker Stock)"
+domain_type: culinary_stock
+description: >
+  Mature bovine collagen (pyridinoline cross-linked, Ea1=124 kJ/mol) inside composite
+  cortical-walled bones, porous trabecular marrow, and muscle/fascia sheaths coupled to a
+  finite pressurized water bath with competing High-MW gelatin scission and bone/mirepoix
+  off-flavor leaching.
+
+thermodynamics:
+  p_atm_kpa: 101.325
+  default_gauge_pressure_kpa: 103.42   # 15 psi stovetop (120.8 C); electric IP = 80 kPa (116.9 C)
+  ramp_up_min: 14.0
+  natural_release_min: 16.0
+  quick_release_min: 2.0
+
+kinetics:
+  # Consecutive Arrhenius hydrolysis: Collagen -> HMW Gelling Gelatin -> LMW Non-Gelling Peptides
+  # Calibrated to 100-125 C autoclave bovine collagen extraction & Bloom strength decay
+  ea1_collagen_kj_mol: 124.0           # Triple-helix unwind + primary cleavage
+  k1_ref_120c_per_min: 0.026           # ~38 min intrinsic chemical half-time at 120.8 C, pH 6.2
+  ea2_scission_kj_mol: 136.0           # Secondary HMW gelatin -> <20 kDa non-gelling peptide scission
+  k2_ref_120c_per_min: 0.0024          # Causes Bloom gel-set loss if held >3.5-5h at 15 psi
+  # Off-flavor: hydroxyapatite/heme mineral leaching + lipid oxidation + mirepoix sulfur breakdown
+  ea_off_kj_mol: 118.0
+  k_off_bone_120c_per_min: 0.0018      # Chalky/metallic bone mineral & oxidized marrow rate
+  k_off_veg_120c_per_min: 0.0085       # Mirepoix volatile-to-sulfur bitter breakdown (>75 min at 121 C)
+  # pH & ionic strength (NaCl) catalytic/salting modifiers around neutral reference pH=6.2
+  ph_ref: 6.2
+  ph_hydrolysis_beta: 0.42             # Lower pH (acid/vinegar/tomato) accelerates k1 & k2
+  ph_mineral_beta: 0.85                # Lower pH strongly accelerates bone hydroxyapatite leaching
+  salt_ionic_alpha: -0.18              # High NaCl upfront mildly alters solubility/extraction
+
+transport:
+  domain_cm: 12.0                      # 12 cm x 12 cm representative cross-section box
+  # Effective macromolecular diffusivity of HMW gelatin (cm^2 / min) inside tissues at 120.8 C
+  # Cortical bone is ~10^-4 impermeable barrier; trabecular & fascia open nonlinearly as collagen dissolves
+  d_bath_cm2_min: 0.45                 # Well-mixed convective liquid bath
+  d_meat_cm2_min: 0.014                # Muscle/tendon fascia hydrated matrix
+  d_trabecular_cm2_min: 0.0085         # Porous spongy bone & marrow channels
+  d_cortical_cm2_min: 1.5e-5           # Dense cortical bone barrier (impermeable wall!)
+  d_veg_cm2_min: 0.025                 # Mirepoix vegetable parenchyma
+  porosity_opening_eta: 1.6            # Nonlinear diffusion speedup as collagen dissolves out
+  robin_mass_transfer_cm_min: 0.18     # Solid-to-bath convective boundary conductance
+
+composition:
+  # Initial extractable collagen density (g / cm^3 of tissue)
+  col_meat_g_cm3: 0.042                # Shank / oxtail connective tissue & fascia
+  col_trabecular_g_cm3: 0.095          # Spongy bone ossein + joint cartilage
+  col_cortical_g_cm3: 0.018            # Locked inside dense hydroxyapatite
+  col_veg_g_cm3: 0.0
+  # Biological cross-link maturity uncertainty (for Bayesian Laplace UQ propagation)
+  bio_ea1_sigma_kj_mol: 3.5
+  bio_diff_log_sigma: 0.18
+
+quality_thresholds:
+  # Bath High-MW gelatin concentration (g/L) for refrigerator gel set at 4 C
+  gel_liquid_max_g_l: 7.0              # <7 g/L (<0.7% w/v): watery, no gel set
+  gel_soft_set_g_l: 10.0               # 7-13 g/L: soft spoonable wobble
+  gel_solid_puck_g_l: 13.0             # >=13 g/L (>=1.3% w/v): firm sliceable/bouncy refrigerator gel
+  off_flavor_warning: 0.35             # Noticeable stewed-veg / chalky bone note
+  off_flavor_metallic_cliff: 0.60      # Overcooked metallic / bitter failure

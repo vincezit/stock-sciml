@@ -1,0 +1,52 @@
+name: poultry_wing_stock
+display_name: "Poultry Wings, Backs & Feet (Pressure-Cooker Stock)"
+domain_type: culinary_stock
+description: >
+  Labile avian collagen (aldimine cross-linked, Ea1=108.5 kJ/mol) in thin-walled poultry
+  bones, hyaline cartilage caps, and skin/meat. Peaks sharply around 40-55 min at 15 psi
+  and degrades rapidly into thin peptides + bitter mirepoix if held >2 hours.
+
+thermodynamics:
+  p_atm_kpa: 101.325
+  default_gauge_pressure_kpa: 103.42   # 15 psi stovetop (120.8 C)
+  ramp_up_min: 12.0
+  natural_release_min: 14.0
+  quick_release_min: 2.0
+
+kinetics:
+  ea1_collagen_kj_mol: 108.5
+  k1_ref_120c_per_min: 0.068           # ~2.6x faster hydrolysis than mature beef
+  ea2_scission_kj_mol: 126.0
+  k2_ref_120c_per_min: 0.0042          # Faster peptide over-hydrolysis if overcooked >2.5h
+  ea_off_kj_mol: 115.0
+  k_off_bone_120c_per_min: 0.0032      # Thin avian bones demineralize faster
+  k_off_veg_120c_per_min: 0.0085
+  ph_ref: 6.3
+  ph_hydrolysis_beta: 0.45
+  ph_mineral_beta: 0.90
+  salt_ionic_alpha: -0.15
+
+transport:
+  domain_cm: 12.0
+  d_bath_cm2_min: 0.45
+  d_meat_cm2_min: 0.020
+  d_trabecular_cm2_min: 0.014
+  d_cortical_cm2_min: 8.0e-5           # Thinner avian cortical shell
+  d_veg_cm2_min: 0.025
+  porosity_opening_eta: 1.5
+  robin_mass_transfer_cm_min: 0.22
+
+composition:
+  col_meat_g_cm3: 0.055                # Skin/wing-tip cartilage rich
+  col_trabecular_g_cm3: 0.115
+  col_cortical_g_cm3: 0.015
+  col_veg_g_cm3: 0.0
+  bio_ea1_sigma_kj_mol: 2.8
+  bio_diff_log_sigma: 0.15
+
+quality_thresholds:
+  gel_liquid_max_g_l: 7.0
+  gel_soft_set_g_l: 10.0
+  gel_solid_puck_g_l: 13.0
+  off_flavor_warning: 0.35
+  off_flavor_metallic_cliff: 0.60

@@ -1,0 +1,55 @@
+name: hydromet_cathode_leaching
+display_name: "Industrial Twin: Pressurized Autoclave Ore / Battery Black-Mass Leaching"
+domain_type: industrial_autoclave
+description: >
+  Config-swappable industrial twin running through the exact same blocked-boundary
+  composite reaction-diffusion PDE and Geodesic-DINOZAUR operator. Models crushed
+  polydisperse ore/cathode fragments (impermeable gangue/casing shell + porous active
+  mineral core) leaching target Li/Co into a finite pressurized acid autoclave before
+  secondary precipitation/degradation and Fe/Al impurity co-leaching ruin selectivity.
+
+thermodynamics:
+  p_atm_kpa: 101.325
+  default_gauge_pressure_kpa: 170.0    # ~130 C pressurized acid autoclave
+  ramp_up_min: 10.0
+  natural_release_min: 12.0
+  quick_release_min: 2.0
+
+kinetics:
+  ea1_collagen_kj_mol: 92.0            # Target Li/Co dissolution activation energy
+  k1_ref_120c_per_min: 0.042
+  ea2_scission_kj_mol: 112.0           # Target complex hydrolysis / re-precipitation loss
+  k2_ref_120c_per_min: 0.0055
+  ea_off_kj_mol: 105.0
+  k_off_bone_120c_per_min: 0.0038      # Fe/Al gangue impurity co-dissolution
+  k_off_veg_120c_per_min: 0.0120       # Binder/organic degradation fouling
+  ph_ref: 1.5
+  ph_hydrolysis_beta: 0.60
+  ph_mineral_beta: 0.95
+  salt_ionic_alpha: -0.10
+
+transport:
+  domain_cm: 12.0
+  d_bath_cm2_min: 0.50
+  d_meat_cm2_min: 0.018                # Porous active cathode binder
+  d_trabecular_cm2_min: 0.011          # Fractured mineral veins
+  d_cortical_cm2_min: 1.0e-5           # Impermeable silicate gangue / aluminum casing barrier
+  d_veg_cm2_min: 0.020
+  porosity_opening_eta: 1.8            # Shrinking-core pore opening
+  robin_mass_transfer_cm_min: 0.25
+
+composition:
+  col_meat_g_cm3: 0.060
+  col_trabecular_g_cm3: 0.120
+  col_cortical_g_cm3: 0.010
+  col_veg_g_cm3: 0.0
+  bio_ea1_sigma_kj_mol: 2.5
+  bio_diff_log_sigma: 0.16
+
+quality_thresholds:
+  gel_liquid_max_g_l: 8.0
+  gel_soft_set_g_l: 16.0
+  gel_solid_puck_g_l: 28.0
+  off_flavor_warning: 0.35
+  off_flavor_metallic_cliff: 0.60
+
