@@ -5,15 +5,15 @@
   "ood_l2_improvement_vs_fno12": 2.04,
   "ood_l2_improvement_vs_vanilla_dinozaur": 1.99,
   "superres_l2_improvement_vs_fno12": 1.55,
-  "laplace_fit_seconds": 4.052,
+  "laplace_fit_seconds": 3.939,
   "mean_h_minus_1_id": 0.023989,
   "mean_h_minus_1_ood": 0.039375,
   "playbook_summary": {
-    "uncut_peak_hmw_g_l": 16.165184020996094,
+    "uncut_peak_hmw_g_l": 16.164836883544922,
     "uncut_opt_min": 90.0,
-    "cross-cut_peak_hmw_g_l": 14.545692443847656,
+    "cross-cut_peak_hmw_g_l": 14.545076370239258,
     "cross-cut_opt_min": 90.0,
-    "split_peak_hmw_g_l": 19.196508407592773,
+    "split_peak_hmw_g_l": 19.197731018066406,
     "split_opt_min": 120.0
   }
 }
