@@ -42,10 +42,27 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 
 ![Industrial Autoclave Dual-Use Twin](experiments/industrial_autoclave_twin.png)
 
-### 5. Real Cutting-Board Photo $\to$ `OWLv2 + SAM + Depth Anything V2` $\to$ `Geodesic-DINOZAUR v2` Playbook & Counterfactual Audit
-*Zero-shot `OWLv2 + SAM + Depth Anything V2` cleanly separates red beef shank, warm-ivory cortical bone wall, porous pink marrow, and touching rosemary herbs, recovers 3D piece height (`3.4 cm`), runs batched `Geodesic-DINOZAUR v2` with Laplace UQ, and passes `6/6` counterfactual sensitivity checks across Water Volume, Salt (`NaCl`), Mirepoix/Acid, and 3D Thickness:*
+### 5. Multi-Geometry & Real-Photo Generalization Showcase (`OWLv2 + SAM + Depth Anything V2` $\to$ `Geodesic-DINOZAUR v2`)
+*Same `19.3k`-param operator and zero-shot foundation-vision frontend evaluated across **4 distinct geometries and cut compositions**—proving it is not tuned to a single meat or cut shape:*
 
+| Trial | Detected Composition | Mean 3D Height | Optimal Time | Peak Bloom Gel | Status |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| **Synthetic Wood Board** (pipe bones + rings + cubes + veg) | `6` meat/bone + `3` veg | `6.5 cm` | `60 ± 6 m` | `7.95 g/L` | Flags cortical bottlenecks |
+| **Real Osso Buco Shank** (`osso_buco.jpg`) | `1` intact shank (`450 g`) + `1` herb (`10 g`) | `3.9 cm` | `180 ± 16 m` | `9.22 g/L` | `soft_gel` / `clean` |
+| **Real Boneless Beef Cubes** (`beef_cubes.jpg`) | `10` boneless cubes + `0` veg | `3.5 cm` | `150 ± 14 m` | `10.81 g/L` | `soft_gel` / `clean` |
+| **Full *Mise en Place* Flat-Lay** (`stock_mise_en_place.jpg`) | `9` marrow/short-rib + `19` veg/herbs | `3.0 cm` | `30 ± 6 m` | `9.01 g/L` | Flags bottlenecks + veg stage |
+
+#### a) Real Osso Buco Shank (Intact Bone + Marrow + Touching Rosemary)
 ![Real Osso Buco Foundation Vision to Playbook](experiments/l4_runs/foundation_osso_buco/cutting_board_to_playbook_demo.png)
+
+#### b) Real Boneless Beef Cubes (Touching 3D Pile, Zero False Bone/Veg)
+![Real Beef Cubes Foundation Vision to Playbook](experiments/l4_runs/foundation_beef_cubes/cutting_board_to_playbook_demo.png)
+
+#### c) Full Stock *Mise en Place* Flat-Lay (Marrow Bones, Short Ribs, Leeks, Celery, Carrots, Onions, Herbs)
+![Full Mise en Place Foundation Vision to Playbook](experiments/l4_runs/foundation_mise_en_place/cutting_board_to_playbook_demo.png)
+
+#### d) Synthetic Multi-Piece Wood Cutting Board (Uncut Pipe Bones + Osso Buco Rings + Meat Cubes + Mirepoix)
+![Synthetic Multi-Piece Cutting Board Demo](experiments/l4_runs/cutting_board_to_playbook_demo.png)
 
 ### 6. Zero-Shot `32 -> 64` Super-Resolution on a REAL Asymmetric Osso Buco Photograph (Zero Photo Training Data)
 *Trained strictly on synthetic `32×32` cuts and tested zero-shot at `64×64` on a real Osso Buco photograph: `2.37M`-param Dense FNO tunnels trapped marrow straight through the teardrop cortical bone wall (**`40.7%`** $L^2$ error), while `19.3k`-param `Geodesic-DINOZAUR v2` captures the exact blocked-boundary trapping at **`12.6%`** $L^2$ (**`3.22×` lower error at `122.8×` fewer parameters**):*
