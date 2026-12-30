@@ -20,20 +20,20 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 
 ## Visual Highlights
 
-### 1. Zero-Shot `32 -> 64` Super-Resolution on Unseen OOD L-Elbow Composite Bone Geometry
-*`GeodesicDINOZAUR2D` (`17,320` params — **`136.8×` smaller** than `2.37M`-param `DenseCompositeFNO2D`) routes gelatin escape around impermeable cortical bone walls via the Varadhan geodesic $\tau_{\text{esc}}$, eliminating FNO ringing on unseen topologies:*
+### 1. Zero-Shot `32 -> 64` Super-Resolution on Unseen OOD L-Elbow Composite Bone Geometry (L4 Run)
+*`GeodesicDINOZAUR2D` (`17,320` params — **`136.8×` smaller** than `2.37M`-param `DenseCompositeFNO2D`) routes gelatin escape around impermeable cortical bone walls via the Varadhan geodesic $\tau_{\text{esc}}$, cutting L-Elbow `32 -> 64` super-res error from `24.5%` (FNO) to **`16.9%`**:*
 
-![Geodesic-DINOZAUR vs Dense FNO on OOD 64x64 L-Elbow](experiments/geodesic_vs_fno_ood_hero.png)
+![Geodesic-DINOZAUR vs Dense FNO on OOD 64x64 L-Elbow](experiments/l4_runs/geodesic_vs_fno_ood_hero.png)
 
-### 2. Step-by-Step Training, Validation & Held-Out OOD Generalization Curves (6-Model Sweep)
-*Logged across `360` train / `90` val / `90` held-out OOD-cut-topology (`diagonal_elbow_bone`, `notched_pipe`, `eccentric_double_wall`) + `24` `64×64` zero-shot super-resolution FVM trajectories (CPU baseline; scale to `1,800+` samples on Colab L4):*
+### 2. Step-by-Step Training, Validation & Held-Out OOD Generalization Curves (L4 `1,800`-Sample Sweep)
+*Logged across `1,200` train / `300` val / `300` held-out OOD-cut-topology (`diagonal_elbow_bone`, `notched_pipe`, `eccentric_double_wall`) + `64` `64×64` zero-shot super-resolution FVM trajectories on NVIDIA L4 GPU (`110` epochs):*
 
-![6-Model Architectural and Spectral Sweep](experiments/loss_and_generalization_curves.png)
+![6-Model Architectural and Spectral Sweep](experiments/l4_runs/loss_and_generalization_curves.png)
 
 ### 3. Differentiable Butcher Cut-Playbook with Native Spectral-Laplace Bayesian UQ
 *Same `1.4 kg` beef bones in `2.5 L` water at `15 psi`, three cut geometries—showing why cross-cutting or splitting long cortical marrow pipes unlocks solid refrigerator gel (`>=13 g/L`) before hitting the metallic/bitter off-flavor cliff:*
 
-![Differentiable Butcher Cut Playbook with Laplace UQ](experiments/butcher_cut_playbook_uq.png)
+![Differentiable Butcher Cut Playbook with Laplace UQ](experiments/l4_runs/butcher_cut_playbook_uq.png)
 
 ### 4. Real-World Culinary Protocol Validation & Config-Swappable Industrial Autoclave Twin
 *Evaluated against 10 documented pressure-cooker stock protocols (`10/10` flavor/overcook audit, `7/10` exact gel-set tier) and swapped via one YAML preset (`hydromet_cathode_leaching.yaml`) to pressurized `130 °C` battery-cathode/ore acid leaching:*
@@ -51,19 +51,20 @@ $$\text{Insoluble Collagen } C_{\text{col}}(\mathbf{x},t) \xrightarrow{k_1(T,\te
 
 ---
 
-## Verified Local CPU Benchmark Table (`experiments/sweep_summary.csv`)
+## Verified NVIDIA L4 GPU Benchmark Table (`experiments/l4_runs/sweep_summary.csv`)
 
-| Model | Params | Compression | Val $L^2$ (ID) | OOD Cut $L^2$ | Zero-Shot `32->64` SR | Inference |
-| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `dense_fno_m8_w32` | `1,059,304` | `1.0×` | `33.21%` | `42.31%` | `40.82%` | `2.00 ms` |
-| `dense_fno_m12_w32` | `2,370,024` | `1.0×` | `32.59%` | `40.36%` | `39.26%` | `3.38 ms` |
-| `vanilla_dinozaur_m12_w32` | `19,048` | `124.4×` | `34.64%` | `39.39%` | `39.06%` | `2.25 ms` |
-| **`geodesic_dinozaur_m6_w32`** | **`17,320`** | **`136.8×`** | `34.17%` | **`35.50%`** | **`34.27%`** | `3.31 ms` |
-| `geodesic_dinozaur_m12_w32` | `17,320` | `136.8×` | `34.36%` | `36.64%` | `35.20%` | `3.26 ms` |
-| `geodesic_dinozaur_m16_w32` | `17,320` | `136.8×` | `33.55%` | `36.28%` | `35.25%` | `3.26 ms` |
+| Model | Params | Compression | Val Field $L^2$ | Val Bath $L^2$ | OOD Field $L^2$ | OOD Bath $L^2$ | Zero-Shot `32->64` SR |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `dense_fno_m8_w32` | `1,059,304` | `1.0×` | `21.24%` | `11.50%` | `33.51%` | `16.76%` | `29.94%` |
+| `dense_fno_m12_w32` | `2,370,024` | `1.0×` | `20.05%` | `12.71%` | `31.99%` | `21.40%` | `28.54%` |
+| `vanilla_dinozaur_m12_w32` | `19,048` | `124.4×` | `21.88%` | `5.91%` | `28.07%` | `11.76%` | `25.29%` |
+| `geodesic_dinozaur_m6_w32` | `17,320` | `136.8×` | `20.38%` | `3.30%` | `24.47%` | `12.20%` | `23.03%` |
+| **`geodesic_dinozaur_m12_w32`** | **`17,320`** | **`136.8×`** | **`20.08%`** | **`3.09%`** | **`23.82%`** | `12.29%` | **`22.51%`** |
+| `geodesic_dinozaur_m16_w32` | `17,320` | `136.8×` | `20.13%` | **`2.89%`** | `24.89%` | `11.97%` | `23.51%` |
 
-- **Laplace UQ fit time:** `1.23 s` on CPU over the compact physical transport parameters.
-- **$H^{-1}$ Sobolev OOD Residual:** `0.0108` (ID) $\to$ `0.0172` (OOD unseen cut topologies).
+- **Bath Curve Generalization:** `4.1×` lower Val Bath $L^2$ (`3.09%` vs. `12.71%`) and `1.74×` lower OOD Bath $L^2$ (`12.29%` vs. `21.40%`) than `2.37M`-param FNO.
+- **Laplace UQ fit time:** `6.49 s` over the compact physical transport scalars (`1.23 s` on CPU).
+- **$H^{-1}$ Sobolev OOD Residual:** `0.0157` (ID) $\to$ `0.0252` (OOD unseen cut topologies).
 
 ---
 
