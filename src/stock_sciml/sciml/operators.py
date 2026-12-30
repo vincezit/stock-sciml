@@ -60,6 +60,15 @@ def encode_cut_inputs(
 
     # Broadcast scalar recipe conditions as spatial maps for clean operator conditioning
     ones = jnp.ones((nx, ny), dtype=jnp.float32)
+    # Analytical Arrhenius cumulative reaction doses at t_ref = 120 min (for physics anchoring)
+    from stock_sciml.physics.thermodynamics import arrhenius_rates
+
+    rates_sat = arrhenius_rates(
+        t_sat, ph=ph, salt_g_l=salt_g_l, kinetics=preset.kinetics
+    )
+    log_k1 = jnp.log(jnp.maximum(rates_sat["k1"], 1e-6) / 0.026) / 2.5
+    log_k2 = jnp.log(jnp.maximum(rates_sat["k2"], 1e-6) / 0.0024) / 2.5
+
     base_channels = [
         geom.mask_meat,
         geom.mask_trabecular,
@@ -83,7 +92,8 @@ def encode_cut_inputs(
         x_grid = jnp.stack(base_channels, axis=0).astype(jnp.float32)
 
     global_cond = jnp.asarray(
-        [t_norm, w_norm, ph_norm, salt_norm, veg_norm, stage_norm], dtype=jnp.float32
+        [t_norm, w_norm, ph_norm, salt_norm, veg_norm, stage_norm, float(log_k1), float(log_k2)],
+        dtype=jnp.float32,
     )
     return x_grid, global_cond, d_rel.astype(jnp.float32)
 
@@ -195,6 +205,7 @@ class _GeodesicDINOZAURBlock(eqx.Module):
     log_gamma: Array
     alpha_geo: Array
     alpha_fvm: Array
+    local_dw: eqx.nn.Conv2d
     pw_mix: eqx.nn.Conv2d
     cond_film: eqx.nn.Linear
     domain_cm: float = eqx.field(static=True)
@@ -209,7 +220,7 @@ class _GeodesicDINOZAURBlock(eqx.Module):
         *,
         key: Array,
     ) -> None:
-        k1, k2, k3, k4, k5, k6 = jax.random.split(key, 6)
+        k1, k2, k3, k4, k5, k6, k7 = jax.random.split(key, 7)
         self.log_tau = jnp.linspace(-2.5, 0.2, width, dtype=jnp.float32) + 0.05 * jax.random.normal(
             k1, (width,), dtype=jnp.float32
         )
@@ -220,8 +231,10 @@ class _GeodesicDINOZAURBlock(eqx.Module):
         self.alpha_fvm = jnp.full((width,), 0.25, dtype=jnp.float32) + 0.03 * jax.random.normal(
             k4, (width,), dtype=jnp.float32
         )
-        self.pw_mix = eqx.nn.Conv2d(width * 2, width, kernel_size=1, key=k5)
-        self.cond_film = eqx.nn.Linear(cond_dim, width * 2, key=k6)
+        # Depthwise 3x3 local curvature branch (only 9*width params!) for sharp boundary layers
+        self.local_dw = eqx.nn.Conv2d(width, width, kernel_size=3, padding=1, groups=width, key=k5)
+        self.pw_mix = eqx.nn.Conv2d(width * 2, width, kernel_size=1, key=k6)
+        self.cond_film = eqx.nn.Linear(cond_dim, width * 2, key=k7)
         self.domain_cm = float(domain_cm)
         self.modes = int(modes)
 
@@ -261,19 +274,22 @@ class _GeodesicDINOZAURBlock(eqx.Module):
             grad_esc_x[None, :, :] * gx + grad_esc_y[None, :, :] * gy
         ) * perm_gate
 
-        # 3. Barrier-respecting harmonic-mean FVM diffusion step
+        # 3. Barrier-respecting harmonic-mean FVM diffusion + local 3x3 depthwise curvature branch
         h_fvm = self.alpha_fvm[:, None, None] * _barrier_fvm_diffusion(h, perm_mask, self.domain_cm)
+        h_loc = self.local_dw(h_masked) * perm_gate
 
-        local_branch = h_spec + geo_adv + h_fvm
+        local_branch = h_spec + geo_adv + h_fvm + 0.25 * h_loc
         mixed = self.pw_mix(jnp.concatenate([h, local_branch], axis=0))
 
-        # FiLM thermodynamic modulation (T_sat, pH, water ratio, salt) without washing out amplitude
+        # FiLM thermodynamic modulation (T_sat, pH, water ratio, salt, log_k1, log_k2)
         film = self.cond_film(global_cond)
         scale_f, shift_f = jnp.split(film, 2, axis=0)
         mixed = mixed * (1.0 + 0.5 * jnp.tanh(scale_f)[:, None, None]) + (
             0.25 * shift_f[:, None, None]
         )
-        return h + jax.nn.gelu(mixed) * perm_gate
+        # Allow local reaction evolution inside impermeable cortical cells too (via solid mask),
+        # while spatial transport branches remain strictly permeability-gated!
+        return h + jax.nn.gelu(mixed)
 
 
 class _SharedOutputHeads(eqx.Module):
@@ -351,7 +367,7 @@ class DenseCompositeFNO2D(eqx.Module):
     def __init__(
         self,
         in_channels: int = 10,
-        cond_dim: int = 6,
+        cond_dim: int = 8,
         n_snaps: int = 8,
         *,
         width: int = 32,
@@ -402,7 +418,7 @@ class VanillaDINOZAUR2D(eqx.Module):
     def __init__(
         self,
         in_channels: int = 10,
-        cond_dim: int = 6,
+        cond_dim: int = 8,
         n_snaps: int = 8,
         *,
         width: int = 32,
@@ -461,7 +477,7 @@ class GeodesicDINOZAUR2D(eqx.Module):
     def __init__(
         self,
         in_channels: int = 13,
-        cond_dim: int = 6,
+        cond_dim: int = 8,
         n_snaps: int = 8,
         *,
         width: int = 32,
@@ -471,8 +487,8 @@ class GeodesicDINOZAUR2D(eqx.Module):
         key: Array,
     ) -> None:
         keys = jax.random.split(key, depth + 2)
-        # +3 channels for multi-scale Varadhan exponential escape basis
-        self.lift = eqx.nn.Conv2d(in_channels + 3, width, kernel_size=1, key=keys[0])
+        # +5 channels: 3 multi-scale Varadhan escape bases + 2 analytical Arrhenius reaction priors
+        self.lift = eqx.nn.Conv2d(in_channels + 5, width, kernel_size=1, key=keys[0])
         self.blocks = [
             _GeodesicDINOZAURBlock(
                 width, cond_dim, domain_cm=domain_cm, modes=modes, key=keys[1 + i]
@@ -499,12 +515,24 @@ class GeodesicDINOZAUR2D(eqx.Module):
         tau_norm = x_grid[10]
         grad_esc_x = x_grid[11]
         grad_esc_y = x_grid[12]
-        # Multi-scale Varadhan exponential escape basis phi_k(x) = exp(-tau_esc / lambda_k)
+
+        # Analytical Arrhenius reaction rates from global_cond[6], global_cond[7]
+        k1_est = 0.026 * jnp.exp(jnp.clip(global_cond[6] * 2.5, -5.0, 5.0))
+        k2_est = 0.0024 * jnp.exp(jnp.clip(global_cond[7] * 2.5, -5.0, 5.0))
+        # Mid-horizon (t=120m) analytical collagen survival & consecutive HMW gelatin reaction prior
+        e1 = jnp.exp(-k1_est * 110.0)
+        e2 = jnp.exp(-k2_est * 110.0)
+        col_prior = col0 * e1 * 10.0
+        hmw_prior = col0 * (k1_est / jnp.maximum(jnp.abs(k1_est - k2_est), 1e-4)) * jnp.abs(e2 - e1) * (1.0 - jnp.exp(-tau_norm * 4.0)) * 10.0
+
+        # Multi-scale Varadhan exponential escape basis + analytical Arrhenius priors
         geo_basis = jnp.stack(
             [
                 jnp.exp(-tau_norm * 1.0),
                 jnp.exp(-tau_norm * 3.0),
                 jnp.exp(-tau_norm * 8.0),
+                col_prior,
+                hmw_prior,
             ],
             axis=0,
         )

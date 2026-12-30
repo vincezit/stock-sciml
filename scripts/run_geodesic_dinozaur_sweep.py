@@ -269,12 +269,12 @@ def main() -> None:
         n_train, n_val, n_ood, n_sr = 360, 90, 90, 24
         epochs = 55
         batch_size = 24
-        cache_file = REPO_ROOT / "data" / "beef_composite_cpu_32.npz"
+        cache_file = REPO_ROOT / "data" / "beef_composite_cpu_v2_32.npz"
     else:
         n_train, n_val, n_ood, n_sr = 1200, 300, 300, 64
         epochs = 110
         batch_size = 32
-        cache_file = REPO_ROOT / "data" / "beef_composite_l4_32.npz"
+        cache_file = REPO_ROOT / "data" / "beef_composite_l4_v2_32.npz"
 
     print(f"[{args.mode.upper()}] Loading/generating composite FVM PDE dataset ({n_train}/{n_val}/{n_ood} + {n_sr} 64x64 SR)...")
     t_data0 = time.perf_counter()

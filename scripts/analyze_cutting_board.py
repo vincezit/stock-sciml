@@ -41,6 +41,10 @@ from stock_sciml.vision.cutting_board import (
     generate_demo_cutting_board_photo,
     parse_multi_piece_board,
 )
+from stock_sciml.vision.foundation_board import (
+    foundation_vision_available,
+    parse_board_foundation,
+)
 
 
 def _load_trained_model(out_dir: Path, preset) -> tuple[GeodesicDINOZAUR2D, object | None]:
@@ -51,11 +55,11 @@ def _load_trained_model(out_dir: Path, preset) -> tuple[GeodesicDINOZAUR2D, obje
     ]
     ckpt = next((p for p in candidates if p.exists()), None)
     key = jax.random.PRNGKey(2026)
-    template = GeodesicDINOZAUR2D(width=32, modes=6, depth=4, key=jax.random.fold_in(key, 4))
+    template = GeodesicDINOZAUR2D(width=32, modes=12, depth=4, key=jax.random.fold_in(key, 4))
     if ckpt is not None:
         model = eqx.tree_deserialise_leaves(ckpt, template)
-        cache_cpu = REPO_ROOT / "data" / "beef_composite_cpu_32.npz"
-        cache_l4 = REPO_ROOT / "data" / "beef_composite_l4_32.npz"
+        cache_cpu = REPO_ROOT / "data" / "beef_composite_cpu_v2_32.npz"
+        cache_l4 = REPO_ROOT / "data" / "beef_composite_l4_v2_32.npz"
         cache = cache_l4 if cache_l4.exists() else cache_cpu
         if cache.exists():
             splits = load_or_generate_dataset(preset, cache)
@@ -246,6 +250,7 @@ def main() -> None:
     parser.add_argument("--tomato_paste_g", type=float, default=0.0)
     parser.add_argument("--vinegar_ml", type=float, default=0.0)
     parser.add_argument("--pressure_psi", type=float, default=15.0)
+    parser.add_argument("--backend", choices=("auto", "heuristic", "foundation"), default="auto")
     parser.add_argument("--out_dir", type=str, default="experiments")
     args = parser.parse_args()
 
@@ -259,14 +264,28 @@ def main() -> None:
     else:
         img_path = Path(args.image)
 
-    board = parse_multi_piece_board(
-        img_path,
-        preset,
-        board_width_cm=args.board_width_cm,
-        total_meat_bone_g=args.meat_g,
-        total_veg_g=args.veg_g,
-        grid_n=32,
+    use_foundation = (args.backend == "foundation") or (
+        args.backend == "auto" and args.image is not None and foundation_vision_available()
     )
+    if use_foundation:
+        print("[Vision] Running OWLv2 + SAM + Depth Anything V2 foundation pipeline...")
+        board = parse_board_foundation(
+            img_path,
+            preset,
+            board_width_cm=args.board_width_cm,
+            total_meat_bone_g=args.meat_g,
+            total_veg_g=args.veg_g,
+            grid_n=32,
+        )
+    else:
+        board = parse_multi_piece_board(
+            img_path,
+            preset,
+            board_width_cm=args.board_width_cm,
+            total_meat_bone_g=args.meat_g,
+            total_veg_g=args.veg_g,
+            grid_n=32,
+        )
     gauge_kpa = args.pressure_psi * 6.89476
     pred, meta = predict_from_cutting_board(
         model,

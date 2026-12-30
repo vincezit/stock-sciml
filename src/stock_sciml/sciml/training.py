@@ -119,19 +119,23 @@ def train_operator(
         yf = b["y_fields"]
         yb = b["y_bath"]
 
-        # Weighted relative + MSE field loss (emphasizing both C_col and G_HMW)
-        l_field = jnp.mean((pf - yf) ** 2) * 120.0
+        # Direct relative L2 + MSE field loss (aligns gradient with evaluation metric across cuts)
+        f_num = jnp.sqrt(jnp.sum((pf - yf) ** 2, axis=(1, 2, 3)) + 1e-8)
+        f_den = jnp.sqrt(jnp.sum(yf**2, axis=(1, 2, 3)) + 1e-6)
+        l_field_rel = jnp.mean(f_num / f_den)
+        l_field_mse = jnp.mean((pf - yf) ** 2) * 80.0
         l_bath = jnp.mean(((pb - yb) / scale) ** 2)
 
-        # Physics-informed penalty: monotonic collagen decay & zero cortical gelatin leakage
+        # Physics-informed penalty: monotonic collagen decay & mass upper bound (<= col0)
+        # (Note: cortical bone holds col_cortical that hydrolyzes in place, so we do NOT zero it!)
         n_snaps = pf.shape[1] // 2
         p_col = pf[:, :n_snaps]
         p_hmw = pf[:, n_snaps:]
+        solid = (1.0 - b["mask_bath"])[:, None, :, :]
         mono_viol = jnp.mean(jnp.maximum(p_col[:, 1:] - p_col[:, :-1], 0.0) ** 2) * 200.0
-        cort_mask = ((b["d_rel"] < 0.02) & (b["mask_bath"] < 0.5)).astype(jnp.float32)[:, None, :, :]
-        cort_viol = jnp.mean((p_hmw * cort_mask) ** 2) * 200.0
+        mass_viol = jnp.mean(jnp.maximum((p_col + p_hmw) - 1.02 * b["col0"][:, None, :, :], 0.0) ** 2 * solid) * 200.0
 
-        return l_field + 1.2 * l_bath + lambda_phys * (mono_viol + cort_viol)
+        return l_field_rel + l_field_mse + 1.0 * l_bath + lambda_phys * (mono_viol + mass_viol)
 
     @eqx.filter_jit
     def make_step(m: eqx.Module, state: Any, b: dict[str, Array]):
