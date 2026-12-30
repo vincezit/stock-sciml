@@ -5,8 +5,8 @@
     {
       "id": "serious_eats_chicken_wings_45m_15psi",
       "source": "Serious Eats / Kenji Lopez-Alt Pressure Cooker Chicken Stock",
-      "pred_hmw_g_l": 23.82,
-      "pred_lmw_g_l": 4.56,
+      "pred_hmw_g_l": 21.72,
+      "pred_lmw_g_l": 4.18,
       "pred_off_flavor": 0.302,
       "pred_gel_class": "solid_gel",
       "empirical_gel_class": "solid_gel",
@@ -18,8 +18,8 @@
     {
       "id": "chefsteps_wings_ground_chicken_45m_15psi",
       "source": "ChefSteps / Modernist Cuisine Pressure Chicken Stock (Wings + Ground)",
-      "pred_hmw_g_l": 28.87,
-      "pred_lmw_g_l": 5.5,
+      "pred_hmw_g_l": 27.36,
+      "pred_lmw_g_l": 5.24,
       "pred_off_flavor": 0.146,
       "pred_gel_class": "solid_gel",
       "empirical_gel_class": "solid_gel",
@@ -31,12 +31,12 @@
     {
       "id": "chicken_overcooked_210m_15psi",
       "source": "Over-extracted Poultry Pressure Broth Failure Mode (3.5h at 15 psi)",
-      "pred_hmw_g_l": 7.41,
-      "pred_lmw_g_l": 19.55,
+      "pred_hmw_g_l": 6.75,
+      "pred_lmw_g_l": 17.83,
       "pred_off_flavor": 1.748,
-      "pred_gel_class": "soft_gel",
+      "pred_gel_class": "liquid",
       "empirical_gel_class": "soft_gel",
-      "gel_match": true,
+      "gel_match": false,
       "pred_flavor_class": "bitter_or_metallic",
       "empirical_off_flavor": "bitter_or_metallic",
       "flavor_match": true
@@ -44,8 +44,8 @@
     {
       "id": "serious_eats_beef_crosscut_105m_15psi",
       "source": "Serious Eats / Daniel Gritzer Brown Beef Stock (Cross-Cut Knuckles/Shank, 15 psi)",
-      "pred_hmw_g_l": 15.97,
-      "pred_lmw_g_l": 3.98,
+      "pred_hmw_g_l": 14.89,
+      "pred_lmw_g_l": 3.72,
       "pred_off_flavor": 0.174,
       "pred_gel_class": "solid_gel",
       "empirical_gel_class": "solid_gel",
@@ -57,8 +57,8 @@
     {
       "id": "instant_pot_beef_crosscut_120m_11psi",
       "source": "Electric Multicooker (11.6 psi / 80 kPa) Cross-Cut Beef Oxtail & Knuckle Stock",
-      "pred_hmw_g_l": 18.02,
-      "pred_lmw_g_l": 2.97,
+      "pred_hmw_g_l": 16.95,
+      "pred_lmw_g_l": 2.81,
       "pred_off_flavor": 0.149,
       "pred_gel_class": "solid_gel",
       "empirical_gel_class": "solid_gel",
@@ -70,12 +70,12 @@
     {
       "id": "uncut_long_pipe_femur_60m_15psi",
       "source": "Uncut Long Cortical Pipe Marrow Bones Under-Extraction Failure (60 min, 15 psi)",
-      "pred_hmw_g_l": 7.05,
-      "pred_lmw_g_l": 0.82,
+      "pred_hmw_g_l": 6.9,
+      "pred_lmw_g_l": 0.81,
       "pred_off_flavor": 0.336,
-      "pred_gel_class": "soft_gel",
+      "pred_gel_class": "liquid",
       "empirical_gel_class": "liquid",
-      "gel_match": false,
+      "gel_match": true,
       "pred_flavor_class": "clean",
       "empirical_off_flavor": "clean",
       "flavor_match": true
@@ -83,8 +83,8 @@
     {
       "id": "split_canoe_marrow_95m_15psi",
       "source": "Lengthwise Split Canoe Marrow + Knuckle Beef Stock (95 min, 15 psi)",
-      "pred_hmw_g_l": 20.52,
-      "pred_lmw_g_l": 4.66,
+      "pred_hmw_g_l": 20.54,
+      "pred_lmw_g_l": 4.68,
       "pred_off_flavor": 0.167,
       "pred_gel_class": "solid_gel",
       "empirical_gel_class": "solid_gel",
@@ -96,8 +96,8 @@
     {
       "id": "beef_overcooked_acid_300m_15psi",
       "source": "5-Hour High-Pressure Vinegar Bone Broth Over-Hydrolysis & Metallic Failure",
-      "pred_hmw_g_l": 4.8,
-      "pred_lmw_g_l": 12.59,
+      "pred_hmw_g_l": 4.4,
+      "pred_lmw_g_l": 11.65,
       "pred_off_flavor": 2.081,
       "pred_gel_class": "liquid",
       "empirical_gel_class": "soft_gel",
@@ -109,7 +109,7 @@
     {
       "id": "open_pot_beef_simmer_90m_0psi",
       "source": "Control: Open-Pot 100 C Beef Bone Simmer Stopped at 90 min",
-      "pred_hmw_g_l": 4.64,
+      "pred_hmw_g_l": 4.72,
       "pred_lmw_g_l": 0.06,
       "pred_off_flavor": 0.006,
       "pred_gel_class": "liquid",
@@ -122,8 +122,8 @@
     {
       "id": "early_mirepoix_beef_150m_15psi",
       "source": "All-In Early Mirepoix Beef Stock (2.5h at 15 psi with veggies from t=0)",
-      "pred_hmw_g_l": 11.82,
-      "pred_lmw_g_l": 5.02,
+      "pred_hmw_g_l": 10.78,
+      "pred_lmw_g_l": 4.59,
       "pred_off_flavor": 0.877,
       "pred_gel_class": "soft_gel",
       "empirical_gel_class": "solid_gel",
@@ -134,11 +134,11 @@
     }
   ],
   "industrial_autoclave_twin": {
-    "longitudinal_pipe_peak_target_g_l": 8.33,
-    "longitudinal_pipe_peak_selectivity": 4.22,
-    "notched_pipe_peak_target_g_l": 12.87,
-    "notched_pipe_peak_selectivity": 5.1,
-    "crosscut_ring_peak_target_g_l": 12.04,
-    "crosscut_ring_peak_selectivity": 7.66
+    "longitudinal_pipe_peak_target_g_l": 8.51,
+    "longitudinal_pipe_peak_selectivity": 4.27,
+    "notched_pipe_peak_target_g_l": 12.7,
+    "notched_pipe_peak_selectivity": 5.05,
+    "crosscut_ring_peak_target_g_l": 11.86,
+    "crosscut_ring_peak_selectivity": 7.55
   }
 }
