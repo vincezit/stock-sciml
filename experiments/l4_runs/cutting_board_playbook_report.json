@@ -1,0 +1,34 @@
+{
+  "image": "experiments/l4_runs/demo_cutting_board_photo.png",
+  "optimal_time_min": 60.0,
+  "optimal_time_std": 6.0,
+  "peak_effective_bloom_g_l": 8.03,
+  "gel_class": "liquid",
+  "flavor_class": "clean",
+  "chemistry_and_board": {
+    "buffered_ph": 6.24,
+    "effective_water_l": 2.81,
+    "water_to_solid_ratio": 2.01,
+    "salt_g_l": 0.0,
+    "inferred_thickness_cm": 6.5,
+    "n_meat_bone_pieces": 6,
+    "n_veg_pieces": 3,
+    "bottleneck_piece_ids": [
+      6,
+      4,
+      1,
+      2
+    ],
+    "recommendations": [
+      "Cut Bottleneck: Piece(s) #6, #4, #1, #2 have long cortical barriers (tau_esc > 1.05 cm) \u2014 saw crosswise or split lengthwise before sealing."
+    ]
+  },
+  "counterfactual_audit": {
+    "water_monotone_decreasing_fvm": true,
+    "water_monotone_decreasing_no": true,
+    "salt_high_bloom_drop_fvm": true,
+    "veg_off_flavor_increasing_fvm": true,
+    "veg_off_flavor_increasing_no": true,
+    "thickness_thin_faster_than_thick": true
+  }
+}

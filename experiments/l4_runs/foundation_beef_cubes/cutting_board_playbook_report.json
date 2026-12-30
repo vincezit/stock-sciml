@@ -1,0 +1,29 @@
+{
+  "image": "benchmarks/test_photos/beef_cubes.jpg",
+  "optimal_time_min": 150.0,
+  "optimal_time_std": 13.5,
+  "peak_effective_bloom_g_l": 10.25,
+  "gel_class": "soft_gel",
+  "flavor_class": "clean",
+  "chemistry_and_board": {
+    "buffered_ph": 6.3,
+    "effective_water_l": 1.0,
+    "water_to_solid_ratio": 2.22,
+    "salt_g_l": 0.0,
+    "inferred_thickness_cm": 1.4,
+    "n_meat_bone_pieces": 15,
+    "n_veg_pieces": 0,
+    "bottleneck_piece_ids": [],
+    "recommendations": [
+      "Cut geometry, hydration, and chemistry are well-balanced for a single-stage cook."
+    ]
+  },
+  "counterfactual_audit": {
+    "water_monotone_decreasing_fvm": true,
+    "water_monotone_decreasing_no": true,
+    "salt_high_bloom_drop_fvm": true,
+    "veg_off_flavor_increasing_fvm": true,
+    "veg_off_flavor_increasing_no": true,
+    "thickness_thin_faster_than_thick": true
+  }
+}
