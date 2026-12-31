@@ -114,9 +114,14 @@ def _render_cutting_board_playbook(
             fontweight="bold",
             bbox=dict(facecolor=ec, alpha=0.82, pad=1.2, edgecolor="none"),
         )
-    ax0.set_title(
-        f"1. Photo -> {len(board.meat_bone_pieces)} Meat/Bone + {len(board.veg_pieces)} Veg\n"
+    sub_title = (
         f"(Scale: {board.px_per_cm:.1f} px/cm | Mean 3D Height: {board.inferred_thickness_cm:.1f} cm)"
+        if not board.batch_note
+        else board.batch_note
+    )
+    ax0.set_title(
+        f"1. Photo -> {len(board.meat_bone_pieces)} Meat/Bone + {len(board.veg_pieces)} Veg\n{sub_title}",
+        fontsize=9.5,
     )
     ax0.set_xticks([])
     ax0.set_yticks([])

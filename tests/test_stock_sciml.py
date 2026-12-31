@@ -162,3 +162,16 @@ def test_counterfactual_water_salt_veg_thickness_and_multi_piece_board(tmp_path:
     assert len(res_beef.meat_bone_pieces) == 1
     assert res_beef.meat_bone_pieces[0].dominant_tissue == "meat"
 
+    # 5. Homogeneous-pile exemplar reconstruction normalizes occluded slivers to uniform cube scale
+    from stock_sciml.vision.cutting_board import DetectedPiece, reconstruct_homogeneous_batch
+
+    g_cube = build_cut_geometry("meat_cube", preset, grid_n=24, size_cm=3.2)
+    fake_pile = [
+        DetectedPiece(i + 1, (0, 0, 10, 10), (5.0, 5.0), a, w, "meat", 0.9, 0.0, g_cube)
+        for i, (a, w) in enumerate([(2.0, 12.0), (10.5, 55.0), (9.8, 49.0), (22.0, 120.0), (8.5, 42.0), (3.0, 18.0)])
+    ]
+    norm_pieces, note = reconstruct_homogeneous_batch(fake_pile, total_mass_g=450.0)
+    assert note is not None and "Homogeneous Pile Inferred" in note
+    weights = [p.est_weight_g for p in norm_pieces]
+    assert max(weights) - min(weights) < 1e-3 and abs(sum(weights) - 450.0) < 1e-3
+

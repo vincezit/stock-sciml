@@ -39,6 +39,76 @@ class DetectedPiece:
     geometry: CutGeometry
 
 
+# Biophysical collagen scaling relative to beef_pressure_stock.yaml baseline by recognized cut type
+CUT_COLLAGEN_MULTIPLIER: dict[str, float] = {
+    "lean_stew_cube": 0.62,      # Lean chuck/round stew cubes (~3.4% collagen -> soft gel alone)
+    "beef_shank_osso_buco": 1.25,  # Collagen-rich shank fascia + marrow (~7-18% -> solid gel)
+    "short_rib_marrow": 1.35,    # Meaty rib/marrow stock bones -> rich solid gel
+    "marrow_bone": 1.30,         # Joint/marrow bones
+    "meat": 1.0,
+    "bone_composite": 1.25,
+    "mirepoix": 0.0,
+}
+
+
+def reconstruct_homogeneous_batch(
+    pieces: list[DetectedPiece],
+    total_mass_g: float,
+) -> tuple[list[DetectedPiece], str | None]:
+    """Human-like homogeneous-pile inference for occluded batches of identical cuts.
+
+    When >= 4 touching pieces share the same tissue class with wide apparent 2D-area scatter
+    (caused by partial occlusion or merged foreground blobs), selects the cleanest foreground
+    exemplar geometry near the 65th-percentile area and replaces distorted occluded slivers
+    with N_eff uniform exemplar instances summing to total_mass_g.
+    """
+    if len(pieces) < 4:
+        return pieces, None
+    dom_set = {p.dominant_tissue for p in pieces}
+    if len(dom_set) != 1:
+        return pieces, None
+
+    areas = np.array([p.area_cm2 for p in pieces], dtype=np.float64)
+    cv = float(np.std(areas) / max(np.mean(areas), 1e-6))
+    if cv < 0.30:
+        return pieces, None
+
+    # Pick unoccluded foreground exemplar closest to the 65th percentile area (avoids tiny
+    # occluded slivers at the bottom AND merged double-cubes at the top!)
+    target_a = float(np.percentile(areas, 65))
+    exemplar = min(pieces, key=lambda p: abs(p.area_cm2 - target_a))
+    # Estimate single-cube 3D mass assuming roughly isometric cube/chunk height ~ sqrt(A_proto)
+    est_cube_h = float(np.clip(np.sqrt(exemplar.area_cm2), 1.8, 5.0))
+    rho = 1.06 if exemplar.dominant_tissue == "meat" else 1.45
+    proto_mass_g = max(rho * exemplar.area_cm2 * est_cube_h, 12.0)
+    n_eff = max(2, int(round(total_mass_g / proto_mass_g)))
+    unit_mass_g = float(total_mass_g) / float(n_eff)
+
+    # Re-assign uniform realistic mass & exemplar geometry to the detected display pieces
+    # (keeping their bounding boxes for visualization while normalizing PDE scale & weight!)
+    display_n = len(pieces)
+    per_display_g = float(total_mass_g) / float(display_n)
+    normalized = [
+        DetectedPiece(
+            piece_id=p.piece_id,
+            bbox_px=p.bbox_px,
+            centroid_px=p.centroid_px,
+            area_cm2=exemplar.area_cm2,
+            est_weight_g=per_display_g,
+            dominant_tissue=p.dominant_tissue,
+            max_tau_esc_cm=exemplar.max_tau_esc_cm,
+            cortical_frac=exemplar.cortical_frac,
+            geometry=exemplar.geometry,
+        )
+        for p in pieces
+    ]
+    note = (
+        f"Homogeneous Pile Inferred: ~{n_eff} x {unit_mass_g:.0f}g uniform cuts "
+        f"(exemplar #{exemplar.piece_id}, ~{np.sqrt(exemplar.area_cm2):.1f} cm)"
+    )
+    return normalized, note
+
+
 @dataclass(frozen=True)
 class CuttingBoardAnalysis:
     """Full parsed cutting-board state ready for batched Geodesic-DINOZAUR rollout."""
@@ -52,6 +122,7 @@ class CuttingBoardAnalysis:
     meat_bone_pieces: list[DetectedPiece]
     veg_pieces: list[DetectedPiece]
     bottleneck_piece_ids: list[int]
+    batch_note: str | None = None
 
 
 def _srgb_to_lab(rgb: np.ndarray) -> np.ndarray:

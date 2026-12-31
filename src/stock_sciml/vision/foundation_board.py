@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import equinox as eqx
 import jax.numpy as jnp
 import numpy as np
 from PIL import Image
@@ -22,9 +23,11 @@ from scipy import ndimage
 from stock_sciml.config import StockPreset
 from stock_sciml.physics.geometry import geometry_from_labels
 from stock_sciml.vision.cutting_board import (
+    CUT_COLLAGEN_MULTIPLIER,
     CuttingBoardAnalysis,
     DetectedPiece,
     _srgb_to_lab,
+    reconstruct_homogeneous_batch,
 )
 
 
@@ -84,11 +87,12 @@ def parse_board_foundation(
     lab = _srgb_to_lab(rgb)
     px_per_cm = float(W) / float(board_width_cm)
 
-    # --- 1. OWLv2 Open-Vocab Instance Detection ---
-    # Short individual prompts give much sharper OWLv2 CLIP embeddings than comma-joined lists:
-    # 0=meat, 1=bone/marrow, 2..6=individual mirepoix/herb classes, 7=salt/spice (excluded)
+    # --- 1. OWLv2 Open-Vocab Cut-Type & Ingredient Detection ---
+    # Distinguishes lean stew cubes vs collagen-rich shanks/short-ribs vs marrow bones vs mirepoix
     prompts = [[
-        "raw beef meat",
+        "raw beef stew cube",
+        "beef shank osso buco",
+        "beef short rib",
         "beef marrow bone",
         "carrot",
         "celery",
@@ -111,22 +115,38 @@ def parse_board_foundation(
     scores = det["scores"].cpu().numpy()
     raw_labels = det["labels"].cpu().numpy()
 
-    # Map 0->meat(0), 1->bone(1), 2..6->veg(2), 7->skip
+    # Track recognized cut_class alongside coarse tissue group (0=meat, 1=bone, 2=veg)
+    cut_class_names = {
+        0: "lean_stew_cube",
+        1: "beef_shank_osso_buco",
+        2: "short_rib_marrow",
+        3: "marrow_bone",
+    }
     kept = []
+    detected_cut_votes: list[str] = []
     order = np.argsort(-scores)
     for idx in order:
         b = boxes[idx]
         rl = int(raw_labels[idx])
-        if rl == 7:
+        if rl == 9:
             continue
-        lbl = rl if rl in (0, 1) else 2
+        if rl in (0, 1, 2):
+            lbl = 0
+            detected_cut_votes.append(cut_class_names[rl])
+        elif rl == 3:
+            lbl = 1
+            detected_cut_votes.append("marrow_bone")
+        else:
+            lbl = 2
         if any(k[1] == lbl and _box_iou(b, k[0]) > 0.45 for k in kept):
             continue
         kept.append((b, lbl, float(scores[idx])))
 
     if not kept:
-        # Fallback to single whole-foreground box if OWLv2 finds nothing
         kept = [(np.array([0.05 * W, 0.05 * H, 0.95 * W, 0.95 * H], dtype=np.float32), 0, 1.0)]
+    dominant_cut_label = (
+        max(set(detected_cut_votes), key=detected_cut_votes.count) if detected_cut_votes else "meat"
+    )
 
     # --- 2. SAM Pixel-Exact Masking ---
     sam_proc = SamProcessor.from_pretrained("facebook/sam-vit-base")
@@ -346,8 +366,17 @@ def parse_board_foundation(
         canv_labels[0, :] = canv_labels[-1, :] = canv_labels[:, 0] = canv_labels[:, -1] = 0
 
         geom = geometry_from_labels(
-            canv_labels, preset, ell_cm=ell_cm, cut_type=f"sam_piece_{idx}_{p['dom']}"
+            canv_labels, preset, ell_cm=ell_cm, cut_type=f"sam_{dominant_cut_label}_{idx}"
         )
+        # Apply recognized cut-type collagen multiplier (e.g. lean stew cubes vs shank/marrow)
+        cut_mult = (
+            CUT_COLLAGEN_MULTIPLIER.get(dominant_cut_label, 1.0)
+            if p["dom"] != "mirepoix"
+            else 0.0
+        )
+        if cut_mult != 1.0 and p["dom"] != "mirepoix":
+            geom = eqx.tree_at(lambda g: g.col0, geom, geom.col0 * jnp.float32(cut_mult))
+
         max_tau = float(jnp.max(geom.tau_esc))
         if p["dom"] == "mirepoix":
             denom_v = sum(q["rel_vol"] for q in veg_raw)
@@ -371,6 +400,11 @@ def parse_board_foundation(
         else:
             meat_bone_pieces.append(dp)
 
+    # Human-like homogeneous-pile reconstruction (normalizes occluded slivers in uniform cube piles!)
+    meat_bone_pieces, batch_note = reconstruct_homogeneous_batch(meat_bone_pieces, total_meat_bone_g)
+    if batch_note is None:
+        batch_note = f"Recognized Cut Class: {dominant_cut_label.replace('_', ' ')} (collagen x{CUT_COLLAGEN_MULTIPLIER.get(dominant_cut_label, 1.0):.2f})"
+
     bottlenecks = [
         p.piece_id
         for p in sorted(meat_bone_pieces, key=lambda q: q.max_tau_esc_cm, reverse=True)
@@ -390,5 +424,6 @@ def parse_board_foundation(
         meat_bone_pieces=meat_bone_pieces,
         veg_pieces=veg_pieces,
         bottleneck_piece_ids=bottlenecks,
+        batch_note=batch_note,
     )
 
