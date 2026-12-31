@@ -1,25 +1,24 @@
 {
   "image": "benchmarks/test_photos/stock_mise_en_place.jpg",
-  "optimal_time_min": 30.0,
-  "optimal_time_std": 6.0,
-  "peak_effective_bloom_g_l": 9.01,
-  "gel_class": "liquid",
-  "flavor_class": "clean",
+  "optimal_time_min": 210.0,
+  "optimal_time_std": 18.9,
+  "peak_effective_bloom_g_l": 15.59,
+  "gel_class": "solid_gel",
+  "flavor_class": "bitter_or_metallic",
   "chemistry_and_board": {
     "buffered_ph": 6.2,
-    "effective_water_l": 3.57,
-    "water_to_solid_ratio": 2.38,
-    "salt_g_l": 2.8,
-    "inferred_thickness_cm": 3.02,
-    "n_meat_bone_pieces": 9,
+    "effective_water_l": 2.57,
+    "water_to_solid_ratio": 1.71,
+    "salt_g_l": 0.0,
+    "inferred_thickness_cm": 2.97,
+    "n_meat_bone_pieces": 1,
     "n_veg_pieces": 19,
     "bottleneck_piece_ids": [
-      1,
-      2,
-      8
+      1
     ],
     "recommendations": [
-      "Cut Bottleneck: Piece(s) #1, #2, #8 have long cortical barriers (tau_esc > 1.05 cm) \u2014 saw crosswise or split lengthwise before sealing."
+      "Cut Bottleneck: Piece(s) #1 have long cortical barriers (tau_esc > 1.05 cm) \u2014 saw crosswise or split lengthwise before sealing.",
+      "Veg Staging: Hold mirepoix out of Stage 1 and infuse for the final 25-35 min to avoid bitter sulfur breakdown."
     ]
   },
   "counterfactual_audit": {
