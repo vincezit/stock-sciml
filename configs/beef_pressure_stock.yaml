@@ -44,10 +44,10 @@ transport:
   robin_mass_transfer_cm_min: 0.18     # Solid-to-bath convective boundary conductance
 
 composition:
-  # Initial extractable collagen density (g / cm^3 of tissue)
-  col_meat_g_cm3: 0.042                # Shank / oxtail connective tissue & fascia
-  col_trabecular_g_cm3: 0.095          # Spongy bone ossein + joint cartilage
-  col_cortical_g_cm3: 0.018            # Locked inside dense hydroxyapatite
+  # Initial extractable collagen density (g / cm^3 of tissue) for stock cuts (shank, short rib, joints)
+  col_meat_g_cm3: 0.056                # Shank / oxtail / short-rib connective tissue & fascia
+  col_trabecular_g_cm3: 0.145          # Spongy bone ossein + joint cartilage
+  col_cortical_g_cm3: 0.026            # Locked inside dense hydroxyapatite
   col_veg_g_cm3: 0.0
   # Biological cross-link maturity uncertainty (for Bayesian Laplace UQ propagation)
   bio_ea1_sigma_kj_mol: 3.5

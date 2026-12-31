@@ -285,6 +285,7 @@ def main() -> None:
     parser.add_argument("--salt_g", type=float, default=0.0)
     parser.add_argument("--tomato_paste_g", type=float, default=0.0)
     parser.add_argument("--vinegar_ml", type=float, default=0.0)
+    parser.add_argument("--veg_stage_min", type=float, default=None, help="Minutes mirepoix is cooked (e.g. 30 for 2-stage beef stock)")
     parser.add_argument("--pressure_psi", type=float, default=15.0)
     parser.add_argument("--backend", choices=("auto", "heuristic", "foundation"), default="auto")
     parser.add_argument("--out_dir", type=str, default="experiments")
@@ -333,6 +334,7 @@ def main() -> None:
         salt_g=args.salt_g,
         tomato_paste_g=args.tomato_paste_g,
         vinegar_ml=args.vinegar_ml,
+        veg_stage_time_min=args.veg_stage_min,
     )
     _render_cutting_board_playbook(board, pred, meta, preset, out_dir / "cutting_board_to_playbook_demo.png")
     cf_audit = _run_counterfactual_audit(model, preset, out_dir / "counterfactual_sensitivity_audit.png")

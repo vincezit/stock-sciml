@@ -186,14 +186,13 @@ def parse_board_foundation(
             tissue[m] = 1  # meat
 
     for m_bone, _, _, _ in bone_instances:
-        # Inside a bone mask: outer bright/dense ivory-beige rim = cortical bone (3),
-        # inner pinker/softer core = porous trabecular marrow (2)
-        erode_px = max(2, int(0.45 * px_per_cm))
+        # Inside a bone mask: thin outer ivory-beige rim (~0.25 cm) = impermeable cortical wall (3),
+        # inner pinker/spongy core = porous collagen-rich trabecular marrow/cartilage (2)
+        erode_px = max(2, int(0.25 * px_per_cm))
         inner_core = ndimage.binary_erosion(m_bone, iterations=erode_px)
         rim = m_bone & (~inner_core)
-        # Also include high-luminance low-redness bone wall pixels
-        L_bone_med = float(np.percentile(L[m_bone], 60)) if np.any(m_bone) else 70.0
-        bright_wall = m_bone & (L >= L_bone_med) & (a < 18.0)
+        L_bone_hi = float(np.percentile(L[m_bone], 78)) if np.any(m_bone) else 76.0
+        bright_wall = m_bone & (L >= L_bone_hi) & (a < 14.0)
         cort_m = rim | bright_wall
         trab_m = m_bone & (~cort_m)
         tissue[trab_m] = 2

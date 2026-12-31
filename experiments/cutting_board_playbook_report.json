@@ -1,14 +1,14 @@
 {
   "image": "experiments/demo_cutting_board_photo.png",
-  "optimal_time_min": 60.0,
-  "optimal_time_std": 6.0,
-  "peak_effective_bloom_g_l": 7.95,
-  "gel_class": "liquid",
-  "flavor_class": "clean",
+  "optimal_time_min": 180.0,
+  "optimal_time_std": 16.2,
+  "peak_effective_bloom_g_l": 12.83,
+  "gel_class": "soft_gel",
+  "flavor_class": "mild_overcooked",
   "chemistry_and_board": {
     "buffered_ph": 6.24,
-    "effective_water_l": 2.81,
-    "water_to_solid_ratio": 2.01,
+    "effective_water_l": 2.31,
+    "water_to_solid_ratio": 1.65,
     "salt_g_l": 0.0,
     "inferred_thickness_cm": 6.5,
     "n_meat_bone_pieces": 6,
@@ -20,7 +20,8 @@
       2
     ],
     "recommendations": [
-      "Cut Bottleneck: Piece(s) #6, #4, #1, #2 have long cortical barriers (tau_esc > 1.05 cm) \u2014 saw crosswise or split lengthwise before sealing."
+      "Cut Bottleneck: Piece(s) #6, #4, #1, #2 have long cortical barriers (tau_esc > 1.05 cm) \u2014 saw crosswise or split lengthwise before sealing.",
+      "Veg Staging: Hold mirepoix out of Stage 1 and infuse for the final 25-35 min to avoid bitter sulfur breakdown."
     ]
   },
   "counterfactual_audit": {
